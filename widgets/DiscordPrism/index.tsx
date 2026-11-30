@@ -1,7 +1,7 @@
 import { VStack, HStack, Text, Image, Spacer, Button, TextField, Toggle, ScrollView, NavigationStack, Navigation, Script, Widget, Dialog, Circle, Rectangle, useState } from 'scripting'
 import { Config, Connection, Model, Snapshot, SafeError, safeMessage, validClientId, visibleConnections, service, connectionAge, connectionKey } from './core'
-import { client, config, saveConfig, login, logout, cachedAvatar, updateAvatar, callbackURL, DEMO, enrichConnectionAges } from './native'
-import { PrismCard } from './views'
+import { client, config, saveConfig, login, logout, cachedAvatar, updateAvatar, callbackURL, DEMO, enrichConnectionAges, loadIcons } from './native'
+import { PrismCard, BrandIcon } from './views'
 
 const BG = '#0A0B0F', CARD = '#14151C', TEXT = '#F3F1F7', SUB = '#918E9F', FAINT = '#6E6B7A', ACCENT = '#C0B2FF'
 type Family = 'systemSmall' | 'systemMedium' | 'systemLarge'
@@ -40,11 +40,11 @@ function SectionTitle({title, trailing}:{title:string; trailing?:string}) {
     {trailing ? <Text font={10} foregroundStyle={FAINT}>{trailing}</Text> : null}
   </HStack>
 }
-function ConnectionListRow({connection}:{connection:Connection}) {
+function ConnectionListRow({connection,icons}:{connection:Connection;icons:Record<string,UIImage>}) {
   const [platform,symbol,tint] = service(connection.type)
   const age = connectionAge(connection)
   return <HStack spacing={11} padding={{vertical:11,horizontal:13}}>
-    <Image systemName={symbol} font={13} foregroundStyle={tint} frame={{width:18}}/>
+    <BrandIcon type={connection.type} icons={icons} size={16} symbol={symbol} tint={tint}/>
     <VStack alignment="leading" spacing={2} frame={{maxWidth:'infinity'}}>
       <HStack spacing={5}>
         <Text font={9.5} foregroundStyle={SUB}>{platform}</Text>
@@ -73,6 +73,7 @@ function App({initial}:{initial:Config}) {
   // A stable synchronous latch prevents rapid taps before the next state render.
   const [gate] = useState({locked:false, started:false, c:initial, hidePrivate:!initial.showPrivate})
   const redirect = callbackURL()
+  const icons = loadIcons()
 
   function publish(m: Model, current: Config) {
     const next = {...m, snapshot:m.signedIn ? filtered(m.snapshot, current) : null}
@@ -233,7 +234,7 @@ function App({initial}:{initial:Config}) {
         <HStack>
           {family==='systemSmall' ? <Spacer/> : null}
           <VStack frame={{width:family==='systemSmall'?180:undefined,height,maxWidth:family==='systemSmall'?undefined:'infinity'}} clipShape={{type:'rect',cornerRadius:22,style:'continuous'}}>
-            <PrismCard snapshot={snapshot} notice={model.notice} image={demo ? null : image} family={family} demo={demo} selected={c.selected}/>
+            <PrismCard snapshot={snapshot} notice={model.notice} image={demo ? null : image} family={family} demo={demo} selected={c.selected} icons={icons}/>
           </VStack>
           {family==='systemSmall' ? <Spacer/> : null}
         </HStack>
@@ -252,7 +253,7 @@ function App({initial}:{initial:Config}) {
         <VStack alignment="leading" spacing={0} padding={{top:8}}>
           <VStack alignment="leading" spacing={0} background={CARD} clipShape={{type:'rect',cornerRadius:14,style:'continuous'}} frame={{maxWidth:'infinity'}}>
             {connections.map((connection, index) => <VStack key={`${connection.type}:${connection.id}:${index}`} alignment="leading" spacing={0}>
-              <ConnectionListRow connection={connection}/>
+              <ConnectionListRow connection={connection} icons={icons}/>
               {index < connections.length - 1 ? <Rule/> : null}
             </VStack>)}
             {!connections.length ? <Text font={12} foregroundStyle={SUB} padding={16}>{model.snapshot ? (c.showPrivate ? '暂无可显示的关联应用。' : '暂无公开的关联应用；可以在 Discord 中管理 Connections。') : '资料尚未获取成功，请稍后刷新。'}</Text> : null}
@@ -274,7 +275,7 @@ function App({initial}:{initial:Config}) {
                 const on = c.selected == null || c.selected.includes(connectionKey(connection))
                 return <VStack key={`${connection.type}:${connection.id}:${index}`} alignment="leading" spacing={0}>
                   <HStack spacing={10} padding={{vertical:9,horizontal:13}}>
-                    <Image systemName={symbol} font={11} foregroundStyle={tint} frame={{width:16}}/>
+                    <BrandIcon type={connection.type} icons={icons} size={14} symbol={symbol} tint={tint}/>
                     <VStack alignment="leading" spacing={1} frame={{maxWidth:'infinity'}}>
                       <Text font={8.5} foregroundStyle={FAINT}>{platform}</Text>
                       <Text font={12} foregroundStyle={TEXT} lineLimit={1}>{connection.name}</Text>
