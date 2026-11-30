@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const {DiscordClient,KEYS,SafeError,visibleConnections,joined,avatarURL,handle,form,safeMessage,SCOPES,accountAge} = require('./build/core.js')
+const {DiscordClient,KEYS,SafeError,visibleConnections,joined,avatarURL,handle,form,safeMessage,SCOPES,accountAge,connectionAge,chooseConnections} = require('./build/core.js')
 const config={clientId:'123456789012345678',showPrivate:false}
 const user={id:'80351110224678912',username:'tester',global_name:'Test',avatar:'abc',email:'must-not-cache@example.invalid'}
 const connections=[
@@ -49,4 +49,16 @@ test('account age is whole calendar months in Chinese',()=>{
   assert.equal(accountAge(snowflake(Date.UTC(2025,5,1)),Date.UTC(2025,7,1)),'2 个月')
   assert.equal(accountAge(snowflake(Date.UTC(2025,5,1)),Date.UTC(2025,5,10)),'不足 1 个月')
   assert.equal(accountAge('invalid',Date.now()),'—')
+})
+test('connection age uses only public timestamps',()=>{
+  const snowflake=((BigInt(Date.UTC(2020,4,1))-1288834974657n)<<22n).toString()
+  assert.match(connectionAge({id:snowflake,name:'x',type:'twitter',verified:true,visibility:1},Date.UTC(2026,4,1)),/^6 年$/)
+  assert.equal(connectionAge({id:'abc',name:'spotify-user',type:'spotify',verified:true,visibility:1},Date.UTC(2026,4,1)),'')
+  assert.equal(connectionAge({id:'1',name:'gh',type:'github',verified:true,visibility:1,since:Date.UTC(2018,0,1)},Date.UTC(2026,0,1)),'8 年')
+})
+test('selected connections preserve a stable order and ignore stale keys',()=>{
+  const chosen=chooseConnections(connections,['github:2','missing:9','steam:1'])
+  assert.deepEqual(chosen.map(c=>c.name),['private','public'])
+  assert.equal(chooseConnections(connections,null).length,3)
+  assert.equal(chooseConnections(connections,[]).length,0)
 })

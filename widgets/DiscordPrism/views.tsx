@@ -1,6 +1,6 @@
 import { VStack, HStack, ZStack, Text, Image, Spacer, Circle, Rectangle } from 'scripting'
-import { Snapshot, accountAge, displayName, handle, joined, service } from './core'
-export const COLORS = {text:'#F3F1F7',sub:'#918E9F',faint:'#6E6B7A',accent:'#C0B2FF',ice:'#9BD9E6',amber:'#E4C39B'}
+import { Snapshot, accountAge, chooseConnections, connectionAge, displayName, handle, joined, service } from './core'
+export const COLORS = {text:'#F3F1F7',sub:'#918E9F',faint:'#7C7988',accent:'#C0B2FF',ice:'#9BD9E6',amber:'#E4C39B'}
 const bgGradient = {
   gradient:[{color:'#17161F',location:0},{color:'#0D0E13',location:1}],
   startPoint:{x:0,y:0},endPoint:{x:1,y:1}
@@ -31,11 +31,26 @@ function Header({demo}:{demo:boolean}) {
 function Rule() { return <Rectangle fill="rgba(255,255,255,0.07)" frame={{height:0.5}}/> }
 function ConnectionRow({connection,compact=false}:{connection:Snapshot['connections'][number];compact?:boolean}) {
   const [title,symbol,tint] = service(connection.type)
-  return <HStack spacing={7} padding={{vertical:compact?3.5:5}}>
-    <Image systemName={symbol} font={compact?9:10} foregroundStyle={tint} frame={{width:14}}/>
+  const age = connectionAge(connection)
+  if (compact) return <VStack alignment="leading" spacing={1} padding={{vertical:2}}>
+    <HStack spacing={6}>
+      <Image systemName={symbol} font={9} foregroundStyle={tint} frame={{width:14}}/>
+      <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1}>{title}</Text>
+      <Text font={10.5} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.75}>{connection.name}</Text>
+      <Spacer minLength={2}/>
+      {connection.visibility !== 1 ? <Image systemName="lock.fill" font={7} foregroundStyle={COLORS.faint}/> : null}
+    </HStack>
+    <HStack spacing={5} padding={{leading:20}}>
+      <Text font={7} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>注册 {age || '未公开'}</Text>
+      <Text font={7} foregroundStyle={COLORS.faint} lineLimit={1}>· {connection.verified ? '已验证' : '未验证'}</Text>
+    </HStack>
+  </VStack>
+  return <HStack spacing={6} padding={{vertical:4}}>
+    <Image systemName={symbol} font={10} foregroundStyle={tint} frame={{width:14}}/>
     <Text font={9} foregroundStyle={COLORS.sub} lineLimit={1}>{title}</Text>
-    <Text font={compact?10.5:11.5} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.78}>{connection.name}</Text>
+    <Text font={11.5} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.7}>{connection.name}</Text>
     <Spacer minLength={2}/>
+    <Text font={7.4} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>注册 {age || '未公开'}</Text>
     {connection.visibility !== 1 ? <Image systemName="lock.fill" font={7} foregroundStyle={COLORS.faint}/> : null}
     {connection.verified ? <Image systemName="checkmark" font={8} foregroundStyle={COLORS.ice}/> : null}
   </HStack>
@@ -48,11 +63,11 @@ function Footer({snapshot,notice,demo}:{snapshot:Snapshot|null;notice:string;dem
     <Text font={9} foregroundStyle={COLORS.faint}>›</Text>
   </HStack>
 }
-export function PrismCard({snapshot,notice='',image=null,family='systemMedium',demo=false}:{
-  snapshot:Snapshot|null;notice?:string;image?:UIImage|null;family?:string;demo?:boolean
+export function PrismCard({snapshot,notice='',image=null,family='systemMedium',demo=false,selected=null}:{
+  snapshot:Snapshot|null;notice?:string;image?:UIImage|null;family?:string;demo?:boolean;selected?:string[]|null
 }) {
   const small=family==='systemSmall', large=family==='systemLarge'
-  const user=snapshot?.user, connections=snapshot?.connections || []
+  const user=snapshot?.user, allConnections=snapshot?.connections || [], connections=chooseConnections(allConnections, selected)
   const name=user?displayName(user):'尚未登录'
   const limit=small?0:large?7:3
   const age=user?accountAge(user.id):'—'
@@ -93,7 +108,7 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
         <ConnectionRow connection={c}/>
         {i<list.length-1 ? <Rule/> : null}
       </VStack>)}
-      {connections.length===0 ? <Text font={10} foregroundStyle={COLORS.sub} padding={{top:4}}>暂无公开的关联应用</Text> : null}
+      {connections.length===0 ? <Text font={10} foregroundStyle={COLORS.sub} padding={{top:4}}>{allConnections.length ? '未选择展示的应用' : '暂无公开的关联应用'}</Text> : null}
       {connections.length>limit ? <Text font={8} foregroundStyle={COLORS.accent} padding={{top:3}}>查看其余 {connections.length-limit} 个 ›</Text> : null}
       <Spacer minLength={0}/>
       <Footer snapshot={snapshot} notice={notice} demo={demo}/>
@@ -115,7 +130,7 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
             <ConnectionRow connection={c} compact/>
             {i<list.length-1 ? <Rule/> : null}
           </VStack>)}
-          {connections.length===0 ? <Text font={9} foregroundStyle={COLORS.sub} padding={{top:3}}>暂无公开关联应用</Text> : null}
+          {connections.length===0 ? <Text font={9} foregroundStyle={COLORS.sub} padding={{top:3}}>{allConnections.length ? '未选择展示的应用' : '暂无公开关联应用'}</Text> : null}
           {connections.length>limit ? <Text font={7.5} foregroundStyle={COLORS.accent} padding={{top:2}}>查看其余 {connections.length-limit} 个 ›</Text> : null}
         </VStack>
       </HStack>

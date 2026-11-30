@@ -3,7 +3,7 @@ export const API = 'https://discord.com/api/v10'
 export const TOKEN_URL = 'https://discord.com/api/oauth2/token'
 export const SCOPES = 'identify connections'
 export const INTERVAL = 30 * 60 * 1000
-export interface Config { clientId: string; showPrivate: boolean }
+export interface Config { clientId: string; showPrivate: boolean; selected?: string[] | null }
 export interface Session {
   accessToken: string; refreshToken: string; expiresAt: number; clientId: string
 }
@@ -15,7 +15,7 @@ export interface Profile {
 }
 export interface Connection {
   id: string; name: string; type: string; verified: boolean;
-  visibility: number; revoked?: boolean
+  visibility: number; revoked?: boolean; since?: number
 }
 export interface Snapshot {
   user: Profile; connections: Connection[]; updatedAt: number; nextFetchAt: number
@@ -56,16 +56,36 @@ export function joined(userId: string): string {
   return d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}` : '—'
 }
 // Whole calendar months, independent of timezone. Avoids implying an exact signup date.
-export function accountAge(userId: string, now = Date.now()): string {
-  const start = registeredAt(userId), end = new Date(now)
-  if (!start || !Number.isFinite(end.getTime()) || start.getTime() > end.getTime()) return '—'
+export function ageFrom(timestamp: number, now = Date.now()): string {
+  const start = new Date(timestamp), end = new Date(now)
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start.getTime() > end.getTime()) return '—'
   let months = (end.getFullYear()-start.getFullYear())*12 + (end.getMonth()-start.getMonth())
   if (end.getDate() < start.getDate()) months--
-  if (months < 0) return '不足 1 个月'
+  if (months <= 0) return '不足 1 个月'
   const years = Math.floor(months/12), rest = months%12
-  if (months === 0) return '不足 1 个月'
-  if (years === 0) return `${Math.max(1,rest)} 个月`
+  if (years === 0) return `${rest} 个月`
   return rest ? `${years} 年 ${rest} 个月` : `${years} 年`
+}
+export function accountAge(userId: string, now = Date.now()): string {
+  const start = registeredAt(userId)
+  return start ? ageFrom(start.getTime(), now) : '—'
+}
+// Only values the platform itself exposes are returned. An empty string means "not public".
+export function connectionAge(connection: Connection, now = Date.now()): string {
+  if (connection.since && Number.isFinite(connection.since)) return ageFrom(connection.since, now)
+  if (connection.type === 'twitter' && /^\d{10,25}$/.test(connection.id)) {
+    try {
+      const created = Number(BigInt(connection.id) >> 22n) + 1288834974657
+      if (created > Date.UTC(2006,0,1) && created < now) return ageFrom(created, now)
+    } catch {}
+  }
+  return ''
+}
+export function connectionKey(connection: Connection): string { return `${connection.type}:${connection.id}` }
+export function chooseConnections(items: Connection[], selected?: string[] | null): Connection[] {
+  if (selected == null) return items
+  const byKey = new Map(items.map(c => [connectionKey(c), c]))
+  return selected.map(k => byKey.get(k)).filter((c): c is Connection => !!c)
 }
 export function displayName(u: Profile): string { return u.global_name || u.username }
 export function handle(u: Profile): string {
@@ -172,13 +192,17 @@ export class DiscordClient {
       const connections = await this.get('/users/@me/connections', session.accessToken)
       if (!Array.isArray(connections)) throw new SafeError('response')
       const clean = connections.filter(c => c && typeof c.id === 'string' && typeof c.name === 'string' && typeof c.type === 'string')
+      const knownSince = new Map((snapshot?.connections || []).filter(c => c.since).map(c => [`${c.type}:${c.id}`, c.since]))
       // Store only fields the UI uses. Never persist email, integrations, or unrelated API fields.
       const profile: Profile = {id:user.id, username:user.username, global_name:user.global_name,
         discriminator:user.discriminator, avatar:user.avatar, banner:user.banner,
         accent_color:user.accent_color, public_flags:user.public_flags, mfa_enabled:user.mfa_enabled,
         primary_guild:user.primary_guild ? {identity_enabled:user.primary_guild.identity_enabled, tag:user.primary_guild.tag} : undefined}
-      snapshot = {user:profile, connections:visibleConnections(clean.map(c => ({id:c.id,name:c.name,type:c.type,
-        verified:c.verified === true,visibility:c.visibility,revoked:c.revoked === true})), this.config.showPrivate),
+      snapshot = {user:profile, connections:visibleConnections(clean.map(c => {
+        const since = knownSince.get(`${c.type}:${c.id}`)
+        return {id:c.id,name:c.name,type:c.type,verified:c.verified === true,visibility:c.visibility,
+          revoked:c.revoked === true, ...(since ? {since} : {})}
+      }), this.config.showPrivate),
         updatedAt:this.io.now(), nextFetchAt:this.io.now()+INTERVAL}
       this.io.set(KEYS.cache, JSON.stringify(snapshot))
       return {snapshot, notice:'', signedIn:true}

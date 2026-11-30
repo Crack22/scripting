@@ -29,7 +29,7 @@ test('native private account setting defaults to hidden',()=>{const e=loadNative
 const jsx=(type,props)=>typeof type==='function'?type(props):({type,props})
 const jsxRuntime={jsx,jsxs:jsx,Fragment:'Fragment'}
 function viewModule(){
- const scripting={};for(const n of ['VStack','HStack','ZStack','Text','Image','Spacer','Circle','RoundedRectangle'])scripting[n]=n
+ const scripting={};for(const n of ['VStack','HStack','ZStack','Text','Image','Spacer','Circle','Rectangle','RoundedRectangle'])scripting[n]=n
  const module={exports:{}};const output=ts.transpileModule(fs.readFileSync(path.join(root,'views.tsx'),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,jsxImportSource:'scripting'}}).outputText
  vm.runInNewContext(output,{module,exports:module.exports,require:n=>n==='scripting'?scripting:n==='scripting/jsx-runtime'?jsxRuntime:core,Date,console})
  return module.exports
@@ -40,4 +40,6 @@ for(const family of ['systemSmall','systemMedium','systemLarge']){
  test(`view ${family}: demo is explicitly marked and names are not interpolated as HTML`,()=>{const v=viewModule(),e=loadNative();const tree=v.PrismCard({snapshot:e.api.DEMO,family,demo:true});assert.ok(texts(tree).includes('演示'));assert.ok(family==='systemSmall'||texts(tree).includes('非真实账号'));assert.equal(tree.props.widgetBackground.gradient.length,2)})
  test(`view ${family}: logged out has no invented profile or online status`,()=>{const tree=viewModule().PrismCard({snapshot:null,family});assert.ok(!texts(tree).includes('在线'));assert.ok(texts(tree).includes('登录 Discord'))})
 }
-test('medium displays three rows, large displays seven',()=>{const v=viewModule(),e=loadNative();function count(family){return walk(v.PrismCard({snapshot:e.api.DEMO,family})).filter(n=>n.type==='HStack'&&n.props.padding?.vertical).length}assert.equal(count('systemMedium'),3);assert.equal(count('systemLarge'),7)})
+test('medium displays three rows, large displays seven',()=>{const v=viewModule(),e=loadNative();const names=['Steam','GitHub','Spotify','Xbox','Twitch','Reddit','YouTube'];function count(family){const t=texts(v.PrismCard({snapshot:e.api.DEMO,family}));return names.filter(x=>t.includes(x)).length}assert.equal(count('systemMedium'),3);assert.equal(count('systemLarge'),7)})
+test('selected connections limit the widget to chosen apps',()=>{const v=viewModule(),e=loadNative();const t=texts(v.PrismCard({snapshot:e.api.DEMO,family:'systemMedium',selected:['steam:demo-steam','github:demo-github']}));assert.ok(t.includes('Steam'));assert.ok(t.includes('GitHub'));assert.ok(!t.includes('Spotify'))})
+test('demo card shows per-app registration ages',()=>{const v=viewModule(),e=loadNative();const t=texts(v.PrismCard({snapshot:e.api.DEMO,family:'systemLarge'}));assert.match(t,/注册 \d+ 年/);assert.ok(!t.includes('注册 未公开'))})

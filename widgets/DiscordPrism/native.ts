@@ -1,13 +1,13 @@
 // Scripting adapter. Credentials and profile cache live only in this script's Keychain.
 import { Script, Widget } from 'scripting'
-import { Config, DiscordClient, IO, Model, SafeError, Session, Snapshot, avatarURL, parse, validClientId } from './core'
+import { Config, Connection, DiscordClient, IO, KEYS, Model, SafeError, Session, Snapshot, avatarURL, parse, validClientId } from './core'
 const CONFIG_KEY = 'discord-prism.config.v1'
 const AVATAR_KEY = 'discord-prism.avatar.v1'
 const AVATAR_ID_KEY = 'discord-prism.avatar-id.v1'
 const secureOptions = {synchronizable:false, accessibility:'first_unlock_this_device' as const}
 export function config(): Config {
   const c = Storage.get<Config>(CONFIG_KEY)
-  return {clientId:c?.clientId || '', showPrivate:c?.showPrivate === true}
+  return {clientId:c?.clientId || '', showPrivate:c?.showPrivate === true, selected:Array.isArray(c?.selected) ? c.selected : null}
 }
 export function saveConfig(c: Config): void { Storage.set(CONFIG_KEY, c) }
 const io: IO = {
@@ -42,9 +42,49 @@ export async function login(c: Config): Promise<Model> {
   api.saveSession(session)
   saveConfig(c)
   const result = await api.load(true,true)
+  await enrichConnectionAges(result.snapshot)
   await updateAvatar(result.snapshot)
   Widget.reloadAll()
   return result
+}
+export async function enrichConnectionAges(snapshot: Snapshot | null): Promise<void> {
+  if (!snapshot || !snapshot.connections.length) return
+  let changed = false
+  await Promise.all(snapshot.connections.map(async connection => {
+    if (connection.since || !['github','reddit','steam'].includes(connection.type)) return
+    const since = await lookupSince(connection)
+    if (since) { connection.since = since; changed = true }
+  }))
+  if (changed) { try { io.set(KEYS.cache, JSON.stringify(snapshot)) } catch {} }
+}
+async function lookupSince(connection: Connection): Promise<number | null> {
+  const plausible = (t: number) => Number.isFinite(t) && t > Date.UTC(2003,0,1) && t < Date.now()
+  try {
+    if (connection.type === 'github') {
+      const r = await fetch(`https://api.github.com/users/${encodeURIComponent(connection.name)}`, {timeout:6, headers:{Accept:'application/json','User-Agent':'DiscordPrism/0.2'}})
+      if (!r.ok) return null
+      const data = await r.json()
+      const t = Date.parse(data.created_at)
+      return plausible(t) ? t : null
+    }
+    if (connection.type === 'reddit') {
+      const name = connection.name.replace(/^u\//,'')
+      const r = await fetch(`https://www.reddit.com/user/${encodeURIComponent(name)}/about.json`, {timeout:6, headers:{Accept:'application/json','User-Agent':'DiscordPrism/0.2'}})
+      if (!r.ok) return null
+      const data = await r.json()
+      const t = Number(data?.data?.created_utc) * 1000
+      return plausible(t) ? t : null
+    }
+    if (connection.type === 'steam' && /^\d{17}$/.test(connection.id)) {
+      const r = await fetch(`https://steamcommunity.com/profiles/${connection.id}?xml=1`, {timeout:6})
+      if (!r.ok) return null
+      const text = await r.text()
+      const match = text.match(/<memberSince>\s*(\d{9,11})\s*<\/memberSince>/)
+      const t = match ? Number(match[1]) * 1000 : NaN
+      return plausible(t) ? t : null
+    }
+  } catch {}
+  return null
 }
 export function clearAvatar(): void {
   if (!Keychain.remove(AVATAR_KEY) || !Keychain.remove(AVATAR_ID_KEY)) throw new SafeError('storage')
@@ -79,12 +119,12 @@ export const DEMO: Snapshot = {
   user:{id:'80351110224678912',username:'prism.explorer',global_name:'Prism Explorer',avatar:null,mfa_enabled:true,
     primary_guild:{identity_enabled:true,tag:'NOVA'}},
   connections:[
-    {id:'demo-steam',type:'steam',name:'NightRunner',verified:true,visibility:1},
-    {id:'demo-github',type:'github',name:'prism-labs',verified:true,visibility:1},
-    {id:'demo-spotify',type:'spotify',name:'Midnight Frequency',verified:true,visibility:1},
-    {id:'demo-xbox',type:'xbox',name:'Prism#2087',verified:true,visibility:1},
-    {id:'demo-twitch',type:'twitch',name:'prism.live',verified:false,visibility:1},
-    {id:'demo-reddit',type:'reddit',name:'u/prism_lab',verified:true,visibility:1},
-    {id:'demo-youtube',type:'youtube',name:'@prismnotes',verified:true,visibility:1}
+    {id:'demo-steam',type:'steam',name:'NightRunner',verified:true,visibility:1,since:Date.UTC(2013,8,1)},
+    {id:'demo-github',type:'github',name:'prism-labs',verified:true,visibility:1,since:Date.UTC(2016,2,1)},
+    {id:'demo-spotify',type:'spotify',name:'Midnight Frequency',verified:true,visibility:1,since:Date.UTC(2018,5,1)},
+    {id:'demo-xbox',type:'xbox',name:'Prism#2087',verified:true,visibility:1,since:Date.UTC(2015,10,1)},
+    {id:'demo-twitch',type:'twitch',name:'prism.live',verified:false,visibility:1,since:Date.UTC(2019,3,1)},
+    {id:'demo-reddit',type:'reddit',name:'u/prism_lab',verified:true,visibility:1,since:Date.UTC(2017,7,1)},
+    {id:'demo-youtube',type:'youtube',name:'@prismnotes',verified:true,visibility:1,since:Date.UTC(2020,1,1)}
   ],updatedAt:Date.now(),nextFetchAt:Date.now()+1800000
 }
