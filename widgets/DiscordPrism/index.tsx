@@ -3,7 +3,7 @@ import { Config, Model, Snapshot, SafeError, safeMessage, validClientId, visible
 import { client, config, saveConfig, login, logout, cachedAvatar, updateAvatar, callbackURL, DEMO } from './native'
 import { PrismCard } from './views'
 
-const BG = '#15132C', SUB = '#B8B2D5', CYAN = '#71E8FF'
+const BG = '#101116', SUB = '#918E9F', CYAN = '#C0B2FF'
 type Family = 'systemSmall' | 'systemMedium' | 'systemLarge'
 function filtered(snapshot: Snapshot | null, c: Config): Snapshot | null {
   return snapshot ? {...snapshot, connections:visibleConnections(snapshot.connections, c.showPrivate)} : null
@@ -142,13 +142,13 @@ function App({initial}:{initial:Config}) {
       <VStack alignment="leading" spacing={18} padding={18} foregroundStyle="#F4F2FF" navigationTitle="Discord Prism">
         <HStack>
           <VStack alignment="leading" spacing={4}>
-            <Text font={25} fontWeight="bold">YOUR DIGITAL IDENTITY</Text>
-            <Text font={12} foregroundStyle={CYAN}>DISCORD / PRISM · 登录测试版</Text>
+            <Text font={24} fontWeight="semibold">你的数字身份</Text>
+            <Text font={12} foregroundStyle={CYAN}>极简身份卡 · 登录测试版</Text>
           </VStack>
           <Spacer/>
           <Button title="关闭" disabled={!!busy} action={() => { if (!gate.locked) dismiss() }}/>
         </HStack>
-        <Text font={12} foregroundStyle={SUB}>{demo ? '未登录 · 下方为 DEMO 演示数据，不是你的真实账号。' : model.snapshot ? '已关联 Discord · 下方可查看全部账号' : '已授权 · 资料尚未同步，请刷新或重新授权。'}</Text>
+        <Text font={12} foregroundStyle={SUB}>{demo ? '未登录 · 下方为演示数据，不是你的真实账号。' : model.snapshot ? '已关联 Discord · 下方可查看全部应用' : '已授权 · 资料尚未同步，请刷新或重新授权。'}</Text>
         {busy ? <Text font={13} foregroundStyle={CYAN}>{busy}</Text> : null}
         {error ? <Text font={13} foregroundStyle="#FFB5B5">{error}</Text> : null}
         {model.notice && model.signedIn ? <Text font={13} foregroundStyle="#FFD18A">{model.notice} · 当前保留可用的上次资料</Text> : null}
@@ -193,7 +193,7 @@ function App({initial}:{initial:Config}) {
           <Text font={11} foregroundStyle={SUB}>默认关闭；开启是明确同意显示 Discord 标记为非公开的关联账号。关闭会立即隐藏并清理本地缓存；这不会更改 Discord 的隐私设置。</Text>
         </VStack> : null}
         <VStack alignment="leading" spacing={10}>
-          <Text font={19} fontWeight="bold">{demo ? 'DEMO 关联账号' : '全部关联账号'} · {connections.length}</Text>
+          <Text font={19} fontWeight="bold">{demo ? '演示关联应用' : '全部关联应用'} · {connections.length}</Text>
           <Text font={11} foregroundStyle={SUB}>{c.showPrivate ? '包含你明确允许展示的非公开账号；锁图标表示非公开。' : '仅显示公开关联账号，不展示隐藏数量或名称。'}</Text>
           {connections.map((connection, index) => {
             const [name, symbol, tint] = service(connection.type)
@@ -209,7 +209,7 @@ function App({initial}:{initial:Config}) {
               {connection.verified ? <Image systemName="checkmark.seal.fill" foregroundStyle={tint}/> : null}
             </HStack>
           })}
-          {!connections.length ? <Text font={13} foregroundStyle={SUB}>{model.snapshot ? (c.showPrivate ? '暂无可显示的关联账号。' : '暂无公开关联账号；可以在 Discord 中管理 Connections。') : '资料尚未获取成功，请稍后刷新。'}</Text> : null}
+          {!connections.length ? <Text font={13} foregroundStyle={SUB}>{model.snapshot ? (c.showPrivate ? '暂无可显示的关联账号。' : '暂无公开的关联应用；可以在 Discord 中管理 Connections。') : '资料尚未获取成功，请稍后刷新。'}</Text> : null}
         </VStack>
         <VStack alignment="leading" spacing={8} padding={14} background="#211D3C" clipShape={{type:'rect',cornerRadius:14}}>
           <Text font={14} fontWeight="semibold" foregroundStyle="#FFD18A">安全提示 · OAuth 登录测试版，需真机验收</Text>

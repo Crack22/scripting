@@ -45,11 +45,27 @@ export function avatarURL(user: Profile): string | null {
   return user.avatar && /^[a-zA-Z0-9_]+$/.test(user.avatar)
     ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=256` : null
 }
-export function joined(userId: string): string {
+export function registeredAt(userId: string): Date | null {
   try {
     const d = new Date(Number(BigInt(userId) >> 22n) + 1420070400000)
-    return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}`
-  } catch { return '—' }
+    return Number.isFinite(d.getTime()) ? d : null
+  } catch { return null }
+}
+export function joined(userId: string): string {
+  const d = registeredAt(userId)
+  return d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}` : '—'
+}
+// Whole calendar months, independent of timezone. Avoids implying an exact signup date.
+export function accountAge(userId: string, now = Date.now()): string {
+  const start = registeredAt(userId), end = new Date(now)
+  if (!start || !Number.isFinite(end.getTime()) || start.getTime() > end.getTime()) return '—'
+  let months = (end.getFullYear()-start.getFullYear())*12 + (end.getMonth()-start.getMonth())
+  if (end.getDate() < start.getDate()) months--
+  if (months < 0) return '不足 1 个月'
+  const years = Math.floor(months/12), rest = months%12
+  if (months === 0) return '不足 1 个月'
+  if (years === 0) return `${Math.max(1,rest)} 个月`
+  return rest ? `${years} 年 ${rest} 个月` : `${years} 年`
 }
 export function displayName(u: Profile): string { return u.global_name || u.username }
 export function handle(u: Profile): string {

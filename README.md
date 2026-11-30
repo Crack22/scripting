@@ -2,11 +2,21 @@
 
 Scripting iOS 主屏幕小组件与实用脚本集合。集中保存源码、安装包与简明使用说明，方便自用和分享。
 
+![Discord Prism 设计预览（非真机渲染）](docs/preview.jpg)
+
+> 图中为设计预览，不是 Scripting / WidgetKit 真机渲染。
+
+## 快速安装 Discord Prism
+
+[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A//raw.githubusercontent.com/Crack22/scripting/main/downloads/DiscordPrism-0.2.0.zip%22%5D) · [直接下载 ZIP](https://raw.githubusercontent.com/Crack22/scripting/main/downloads/DiscordPrism-0.2.0.zip)
+
+导入后运行一次脚本，按页内三步填写 Discord Application ID，授权后到 iOS 主屏幕添加 Scripting 小组件并选择 **Discord Prism**。首次使用需要创建 Discord 应用，无法只凭仓库一键完成登录。
+
 ## 组件
 
 | 组件 | 功能 | 状态 |
 | --- | --- | --- |
-| [Discord Prism](widgets/DiscordPrism/) | 紫蓝霓虹个人名片、Discord 官方授权、查看 Steam／GitHub 等关联账号；小／中／大主屏幕组件 | 0.1.0 测试版，原生登录及布局待真机验收 |
+| [Discord Prism](widgets/DiscordPrism/) | 深色极简个人名片、Discord 官方授权、查看 Steam／GitHub 等关联应用；小／中／大主屏幕组件 | 0.2.0 测试版，原生登录及布局待真机验收 |
 
 组件目录内提供完整源码及 README；`downloads/` 放可导入的 ZIP。尚未合并的组件请查看 Pull requests，不代表稳定版发布。
 

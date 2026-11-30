@@ -1,52 +1,51 @@
-import { VStack, HStack, ZStack, Text, Image, Spacer, Circle, RoundedRectangle } from 'scripting'
-import { Snapshot, displayName, handle, joined, service } from './core'
-export const COLORS = {text:'#F4F2FF',sub:'#B8B2D5',violet:'#B7A3FF',cyan:'#71E8FF'}
-const cardGradient = {
-  gradient:[{color:'#271F50',location:0},{color:'#15132C',location:0.48},{color:'#0B1E2C',location:1}],
+import { VStack, HStack, ZStack, Text, Image, Spacer, Circle, Rectangle } from 'scripting'
+import { Snapshot, accountAge, displayName, handle, joined, service } from './core'
+export const COLORS = {text:'#F3F1F7',sub:'#918E9F',faint:'#6E6B7A',accent:'#C0B2FF',ice:'#9BD9E6',amber:'#E4C39B'}
+const bgGradient = {
+  gradient:[{color:'#17161F',location:0},{color:'#0D0E13',location:1}],
   startPoint:{x:0,y:0},endPoint:{x:1,y:1}
 }
 const ringGradient = {
-  gradient:[{color:'#D8A8FF',location:0},{color:'#8578FF',location:0.5},{color:'#6DE6FF',location:1}],
+  gradient:[{color:'#D9CCFF',location:0},{color:'#A99BFF',location:0.55},{color:'#9BD9E6',location:1}],
   startPoint:{x:0,y:0},endPoint:{x:1,y:1}
 }
+// A thin two-layer ring, deliberately without glow, keeps the card quiet and premium.
 export function Avatar({name,image,size}:{name:string; image:UIImage|null; size:number}) {
-  return <ZStack frame={{width:size+6,height:size+6}}>
-    <Circle fill={ringGradient} shadow={{color:'rgba(139,111,255,0.5)',radius:9}}/>
-    <Circle fill="#17152E" frame={{width:size+1,height:size+1}}/>
+  return <ZStack frame={{width:size,height:size}}>
+    <Circle fill={ringGradient}/>
+    <Circle fill="#14141B" frame={{width:size-2,height:size-2}}/>
     {image
-      ? <Image image={image} resizable scaleToFill frame={{width:size-3,height:size-3}} clipShape="circle"/>
-      : <Text font={size*0.38} fontWeight="bold" foregroundStyle="#E2DBFF">{name.slice(0,2).toUpperCase()}</Text>}
+      ? <Image image={image} resizable scaleToFill frame={{width:size-4,height:size-4}} clipShape="circle"/>
+      : <Text font={size*0.34} fontWeight="medium" foregroundStyle={COLORS.accent}>{name.slice(0,2).toUpperCase()}</Text>}
   </ZStack>
 }
 function Header({demo}:{demo:boolean}) {
   return <HStack spacing={5}>
-    <Image systemName="sparkle" font={10} foregroundStyle={COLORS.cyan}/>
-    <Text font={9} fontWeight="bold" kerning={2} foregroundStyle={COLORS.sub}>DISCORD / PRISM</Text>
+    <Text font={9} fontWeight="semibold" kerning={1.1} foregroundStyle={COLORS.text}>数字身份</Text>
+    <Text font={7} kerning={1.2} foregroundStyle={COLORS.faint}>DISCORD</Text>
     <Spacer/>
-    {demo ? <Text font={8} fontWeight="bold" foregroundStyle="#FFD18A">DEMO</Text> : <Image systemName="shield.lefthalf.filled" font={10} foregroundStyle={COLORS.violet}/>}
+    {demo ? <Text font={7} fontWeight="medium" kerning={1} foregroundStyle={COLORS.amber}>演示</Text>
+      : <Image systemName="shield.lefthalf.filled" font={8} foregroundStyle={COLORS.faint}/>}
   </HStack>
 }
+function Rule() { return <Rectangle fill="rgba(255,255,255,0.07)" frame={{height:0.5}}/> }
 function ConnectionRow({connection,compact=false}:{connection:Snapshot['connections'][number];compact?:boolean}) {
   const [title,symbol,tint] = service(connection.type)
-  return <HStack spacing={8} padding={{vertical:compact?5:7,horizontal:9}}
-    background="rgba(255,255,255,0.055)" clipShape={{type:'rect',cornerRadius:10}}>
-    <Image systemName={symbol} font={compact?11:13} foregroundStyle={tint} frame={{width:18}}/>
-    <VStack alignment="leading" spacing={1}>
-      {!compact ? <Text font={8} fontWeight="semibold" foregroundStyle={tint}>{title.toUpperCase()}</Text> : null}
-      <Text font={compact?10:12} fontWeight="medium" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.7}>{compact ? `${title} · ${connection.name}` : connection.name}</Text>
-    </VStack>
-    <Spacer minLength={1}/>
-    {connection.visibility !== 1 ? <Image systemName="lock.fill" font={8} foregroundStyle={COLORS.sub}/> : null}
-    {connection.verified ? <Image systemName="checkmark.seal.fill" font={9} foregroundStyle={tint}/> : null}
+  return <HStack spacing={7} padding={{vertical:compact?3.5:5}}>
+    <Image systemName={symbol} font={compact?9:10} foregroundStyle={tint} frame={{width:14}}/>
+    <Text font={9} foregroundStyle={COLORS.sub} lineLimit={1}>{title}</Text>
+    <Text font={compact?10.5:11.5} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.78}>{connection.name}</Text>
+    <Spacer minLength={2}/>
+    {connection.visibility !== 1 ? <Image systemName="lock.fill" font={7} foregroundStyle={COLORS.faint}/> : null}
+    {connection.verified ? <Image systemName="checkmark" font={8} foregroundStyle={COLORS.ice}/> : null}
   </HStack>
 }
 function Footer({snapshot,notice,demo}:{snapshot:Snapshot|null;notice:string;demo:boolean}) {
   const time = snapshot ? new Date(snapshot.updatedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}) : ''
   return <HStack spacing={3}>
-    <Circle fill={notice?'#FFCB85':COLORS.cyan} frame={{width:4,height:4}}/>
-    <Text font={8} foregroundStyle={notice?'#FFD49C':COLORS.sub} lineLimit={1}>{demo?'演示数据 · 非真实账号':notice || `资料同步 ${time}`}</Text>
+    <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>{demo ? '演示数据 · 非真实账号' : notice || `资料更新 ${time}`}</Text>
     <Spacer minLength={0}/>
-    <Image systemName="arrow.up.right" font={8} foregroundStyle={COLORS.violet}/>
+    <Text font={9} foregroundStyle={COLORS.faint}>›</Text>
   </HStack>
 }
 export function PrismCard({snapshot,notice='',image=null,family='systemMedium',demo=false}:{
@@ -54,57 +53,74 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
 }) {
   const small=family==='systemSmall', large=family==='systemLarge'
   const user=snapshot?.user, connections=snapshot?.connections || []
-  const name=user?displayName(user):'Your Discord'
-  const limit=small?0:large?5:2
-  return <VStack alignment="leading" spacing={large?13:8} padding={small?13:15}
-    frame={{maxWidth:'infinity',maxHeight:'infinity'}} widgetBackground={cardGradient}>
+  const name=user?displayName(user):'尚未登录'
+  const limit=small?0:large?7:3
+  const age=user?accountAge(user.id):'—'
+  return <VStack alignment="leading" spacing={0} padding={small?12:large?15:13}
+    frame={{maxWidth:'infinity',maxHeight:'infinity'}} widgetBackground={bgGradient}>
     <Header demo={demo}/>
-    {!user ? <VStack alignment="leading" spacing={8}>
-      <Image systemName="person.crop.circle.badge.checkmark" font={34} foregroundStyle={COLORS.violet}/>
-      <Text font={small?18:23} fontWeight="bold" foregroundStyle={COLORS.text}>Your digital identity.</Text>
-      <Text font={11} foregroundStyle={COLORS.sub}>点击登录 · 连接你的数字世界</Text>
-    </VStack> : small ? <VStack alignment="leading" spacing={5}>
-      <Avatar name={name} image={image} size={42}/>
-      <Text font={17} fontWeight="bold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.65}>{name}</Text>
-      <Text font={9} foregroundStyle={COLORS.sub} lineLimit={1}>{handle(user)}</Text>
-      <HStack spacing={4}>
-        <Image systemName="link" font={9} foregroundStyle={COLORS.cyan}/>
-        <Text font={9} foregroundStyle={COLORS.cyan}>{connections.length} 个关联账号</Text>
+    {!user ? <VStack alignment="leading" spacing={7}>
+      <Spacer minLength={0}/>
+      <Image systemName="person.crop.circle" font={30} foregroundStyle={COLORS.accent}/>
+      <Text font={small?17:21} fontWeight="semibold" foregroundStyle={COLORS.text}>你的数字身份</Text>
+      <Text font={10} foregroundStyle={COLORS.sub}>登录 Discord 后查看资料与关联应用</Text>
+    </VStack> : small ? <VStack alignment="leading" spacing={0}>
+      <Spacer minLength={2}/>
+      <Avatar name={name} image={image} size={36}/>
+      <Text font={16} fontWeight="semibold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.7} padding={{top:6}}>{name}</Text>
+      <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1} padding={{top:2}}>{handle(user)}</Text>
+      <Spacer minLength={0}/>
+      <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>注册 {age} · {connections.length} 个关联应用</Text>
+    </VStack> : large ? <VStack alignment="leading" spacing={0}>
+      <HStack alignment="center" spacing={12} padding={{top:12}}>
+        <Avatar name={name} image={image} size={46}/>
+        <VStack alignment="leading" spacing={3} frame={{maxWidth:'infinity'}}>
+          <Text font={22} fontWeight="semibold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.7}>{name}</Text>
+          <Text font={9.5} foregroundStyle={COLORS.sub} lineLimit={1}>{handle(user)}</Text>
+        </VStack>
+        <VStack alignment="trailing" spacing={3}>
+          <Text font={7.5} foregroundStyle={COLORS.faint}>注册</Text>
+          <Text font={9.5} foregroundStyle={COLORS.accent} lineLimit={1}>{age}</Text>
+        </VStack>
       </HStack>
-    </VStack> : <HStack alignment="top" spacing={13}>
-      <VStack alignment="leading" spacing={7} frame={{maxWidth:'infinity'}}>
-        <HStack spacing={9}>
-          <Avatar name={name} image={image} size={large?57:45}/>
-          {large ? <VStack alignment="leading" spacing={3}>
-            <Text font={23} fontWeight="bold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.65}>{name}</Text>
-            <Text font={11} foregroundStyle={COLORS.sub} lineLimit={1}>{handle(user)}</Text>
-          </VStack> : null}
-        </HStack>
-        {!large ? <VStack alignment="leading" spacing={3}>
-          <Text font={19} fontWeight="bold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.6}>{name}</Text>
-          <Text font={10} foregroundStyle={COLORS.sub} lineLimit={1}>{handle(user)}</Text>
-        </VStack> : null}
-        {large ? <HStack spacing={6}>
-          <Text font={9} foregroundStyle={COLORS.violet}>SINCE {joined(user.id)}</Text>
-          <Spacer/>
-          {user.primary_guild?.identity_enabled && user.primary_guild.tag ? <Text font={9} foregroundStyle={COLORS.cyan}>{user.primary_guild.tag}</Text> : null}
-          {user.mfa_enabled ? <Image systemName="lock.shield.fill" font={10} foregroundStyle={COLORS.cyan}/> : null}
-        </HStack> : null}
-      </VStack>
-      {!large ? <VStack alignment="leading" spacing={5} frame={{width:140}}>
-        <Text font={8} fontWeight="bold" kerning={1} foregroundStyle={COLORS.sub}>CONNECTIONS / {connections.length}</Text>
-        {connections.slice(0,limit).map(c=><ConnectionRow connection={c} compact/>)}
-        {connections.length===0 ? <Text font={10} foregroundStyle={COLORS.sub}>暂无公开关联账号</Text> : null}
-        {connections.length>limit ? <Text font={8} foregroundStyle={COLORS.violet}>+{connections.length-limit} MORE · 点击查看</Text> : null}
-      </VStack> : null}
-    </HStack>}
-    {large && user ? <VStack alignment="leading" spacing={5}>
-      <HStack><Text font={9} fontWeight="bold" kerning={1} foregroundStyle={COLORS.sub}>CONNECTED WORLDS</Text><Spacer/><Text font={10} foregroundStyle={COLORS.cyan}>{connections.length}</Text></HStack>
-      {connections.slice(0,limit).map(c=><ConnectionRow connection={c} compact/>)}
-      {connections.length===0 ? <Text font={12} foregroundStyle={COLORS.sub}>尚无公开的关联账号</Text> : null}
-      {connections.length>limit ? <Text font={9} foregroundStyle={COLORS.violet}>另有 {connections.length-limit} 个 · 点击查看全部</Text> : null}
-    </VStack> : null}
-    <Spacer minLength={0}/>
-    <Footer snapshot={snapshot} notice={notice} demo={demo}/>
+      <Text font={8.5} foregroundStyle={COLORS.faint} padding={{top:8}}>{joined(user.id)} 年加入</Text>
+      <HStack padding={{top:10,bottom:2}}>
+        <Text font={8.5} kerning={0.6} foregroundStyle={COLORS.sub}>关联应用</Text>
+        <Spacer/>
+        <Text font={9} foregroundStyle={COLORS.accent}>{connections.length}</Text>
+      </HStack>
+      {connections.slice(0,limit).map((c,i,list)=><VStack key={`${c.type}:${c.id}`} alignment="leading" spacing={0}>
+        <ConnectionRow connection={c}/>
+        {i<list.length-1 ? <Rule/> : null}
+      </VStack>)}
+      {connections.length===0 ? <Text font={10} foregroundStyle={COLORS.sub} padding={{top:4}}>暂无公开的关联应用</Text> : null}
+      {connections.length>limit ? <Text font={8} foregroundStyle={COLORS.accent} padding={{top:3}}>查看其余 {connections.length-limit} 个 ›</Text> : null}
+      <Spacer minLength={0}/>
+      <Footer snapshot={snapshot} notice={notice} demo={demo}/>
+    </VStack> : <VStack alignment="leading" spacing={0}>
+      <HStack alignment="top" spacing={12} padding={{top:8}}>
+        <VStack alignment="leading" spacing={3} frame={{width:104}}>
+          <Avatar name={name} image={image} size={36}/>
+          <Text font={17} fontWeight="semibold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.68} padding={{top:3}}>{name}</Text>
+          <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1}>{handle(user)}</Text>
+          <Text font={8} foregroundStyle={COLORS.accent} lineLimit={1}>注册 {age}</Text>
+        </VStack>
+        <VStack alignment="leading" spacing={0} frame={{maxWidth:'infinity'}}>
+          <HStack padding={{bottom:1}}>
+            <Text font={8} kerning={0.5} foregroundStyle={COLORS.sub}>关联应用</Text>
+            <Spacer/>
+            <Text font={8.5} foregroundStyle={COLORS.accent}>{connections.length}</Text>
+          </HStack>
+          {connections.slice(0,limit).map((c,i,list)=><VStack key={`${c.type}:${c.id}`} alignment="leading" spacing={0}>
+            <ConnectionRow connection={c} compact/>
+            {i<list.length-1 ? <Rule/> : null}
+          </VStack>)}
+          {connections.length===0 ? <Text font={9} foregroundStyle={COLORS.sub} padding={{top:3}}>暂无公开关联应用</Text> : null}
+          {connections.length>limit ? <Text font={7.5} foregroundStyle={COLORS.accent} padding={{top:2}}>查看其余 {connections.length-limit} 个 ›</Text> : null}
+        </VStack>
+      </HStack>
+      <Spacer minLength={0}/>
+      <Footer snapshot={snapshot} notice={notice} demo={demo}/>
+    </VStack>}
   </VStack>
 }

@@ -83,6 +83,8 @@ export const DEMO: Snapshot = {
     {id:'demo-github',type:'github',name:'prism-labs',verified:true,visibility:1},
     {id:'demo-spotify',type:'spotify',name:'Midnight Frequency',verified:true,visibility:1},
     {id:'demo-xbox',type:'xbox',name:'Prism#2087',verified:true,visibility:1},
-    {id:'demo-twitch',type:'twitch',name:'prism.live',verified:false,visibility:1}
+    {id:'demo-twitch',type:'twitch',name:'prism.live',verified:false,visibility:1},
+    {id:'demo-reddit',type:'reddit',name:'u/prism_lab',verified:true,visibility:1},
+    {id:'demo-youtube',type:'youtube',name:'@prismnotes',verified:true,visibility:1}
   ],updatedAt:Date.now(),nextFetchAt:Date.now()+1800000
 }

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const {DiscordClient,KEYS,SafeError,visibleConnections,joined,avatarURL,handle,form,safeMessage,SCOPES} = require('./build/core.js')
+const {DiscordClient,KEYS,SafeError,visibleConnections,joined,avatarURL,handle,form,safeMessage,SCOPES,accountAge} = require('./build/core.js')
 const config={clientId:'123456789012345678',showPrivate:false}
 const user={id:'80351110224678912',username:'tester',global_name:'Test',avatar:'abc',email:'must-not-cache@example.invalid'}
 const connections=[
@@ -41,3 +41,12 @@ test('privacy disable purges private names from existing cache',()=>{const e=env
 test('raw exceptions never reach human error messages',()=>{assert.ok(!safeMessage(Error('fixture-access')).includes('fixture-access'));assert.ok(!safeMessage(new SafeError('auth')).includes('fixture'))})
 test('malformed JSON cache does not crash',async()=>{const e=env([response(200,user),response(200,[])]);e.map.set(KEYS.cache,'not-json');assert.equal((await e.client.load()).snapshot.user.id,user.id)})
 test('helpers use safe URLs, exact encoding and no fake online status',()=>{assert.equal(avatarURL({...user,avatar:'../../bad'}),null);assert.equal(handle({...user,discriminator:'0'}),'@tester');assert.equal(form({a:'x&y z'}),'a=x%26y%20z');assert.match(joined(user.id),/^\d{4}\.\d{2}$/)})
+test('account age is whole calendar months in Chinese',()=>{
+  const snowflake=(ts)=>((BigInt(ts)-1420070400000n)<<22n).toString()
+  const start=Date.UTC(2020,0,15)
+  assert.equal(accountAge(snowflake(start),Date.UTC(2026,0,15)),'6 年')
+  assert.equal(accountAge(snowflake(start),Date.UTC(2026,0,14)),'5 年 11 个月')
+  assert.equal(accountAge(snowflake(Date.UTC(2025,5,1)),Date.UTC(2025,7,1)),'2 个月')
+  assert.equal(accountAge(snowflake(Date.UTC(2025,5,1)),Date.UTC(2025,5,10)),'不足 1 个月')
+  assert.equal(accountAge('invalid',Date.now()),'—')
+})

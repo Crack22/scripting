@@ -37,7 +37,7 @@ function viewModule(){
 function walk(n,result=[]){if(Array.isArray(n)){for(const c of n)walk(c,result)}else if(n&&typeof n==='object'){result.push(n);walk(n.props?.children,result)}return result}
 function texts(tree){return walk(tree).filter(n=>n.type==='Text').map(n=>n.props.children).flat().join(' ')}
 for(const family of ['systemSmall','systemMedium','systemLarge']){
- test(`view ${family}: demo is explicitly marked and names are not interpolated as HTML`,()=>{const v=viewModule(),e=loadNative();const tree=v.PrismCard({snapshot:e.api.DEMO,family,demo:true});assert.ok(texts(tree).includes('DEMO'));assert.ok(texts(tree).includes('非真实账号'));assert.equal(tree.props.widgetBackground.gradient.length,3)})
- test(`view ${family}: logged out has no invented profile or online status`,()=>{const tree=viewModule().PrismCard({snapshot:null,family});assert.ok(!texts(tree).includes('在线'));assert.ok(texts(tree).includes('点击登录'))})
+ test(`view ${family}: demo is explicitly marked and names are not interpolated as HTML`,()=>{const v=viewModule(),e=loadNative();const tree=v.PrismCard({snapshot:e.api.DEMO,family,demo:true});assert.ok(texts(tree).includes('演示'));assert.ok(family==='systemSmall'||texts(tree).includes('非真实账号'));assert.equal(tree.props.widgetBackground.gradient.length,2)})
+ test(`view ${family}: logged out has no invented profile or online status`,()=>{const tree=viewModule().PrismCard({snapshot:null,family});assert.ok(!texts(tree).includes('在线'));assert.ok(texts(tree).includes('登录 Discord'))})
 }
-test('medium displays two account rows, large displays five',()=>{const v=viewModule(),e=loadNative();function count(family){return walk(v.PrismCard({snapshot:e.api.DEMO,family})).filter(n=>n.type==='HStack'&&n.props.background==='rgba(255,255,255,0.055)').length}assert.equal(count('systemMedium'),2);assert.equal(count('systemLarge'),5)})
+test('medium displays three rows, large displays seven',()=>{const v=viewModule(),e=loadNative();function count(family){return walk(v.PrismCard({snapshot:e.api.DEMO,family})).filter(n=>n.type==='HStack'&&n.props.padding?.vertical).length}assert.equal(count('systemMedium'),3);assert.equal(count('systemLarge'),7)})
