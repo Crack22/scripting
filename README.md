@@ -1,2 +1,30 @@
 # scripting
-Scripting iOS 主屏幕小组件与实用脚本：源码、安装包和简明使用说明。
+
+Scripting iOS 主屏幕小组件与实用脚本集合。集中保存源码、安装包与简明使用说明，方便自用和分享。
+
+## 组件
+
+| 组件 | 功能 | 状态 |
+| --- | --- | --- |
+| [Discord Prism](widgets/DiscordPrism/) | 紫蓝霓虹个人名片、Discord 官方授权、查看 Steam／GitHub 等关联账号；小／中／大主屏幕组件 | 0.1.0 测试版，原生登录及布局待真机验收 |
+
+组件目录内提供完整源码及 README；`downloads/` 放可导入的 ZIP。尚未合并的组件请查看 Pull requests，不代表稳定版发布。
+
+## 使用原则
+
+- 仅适用于 **Scripting App**，不是 Scriptable，也不是网页小组件。
+- 使用官方授权，不分享账号密码、用户 Token、Cookie 或 Client Secret。
+- 公开仓库不存放登录凭据、个人配置、真实账号资料或运行缓存。
+- 离线测试不能替代真机测试；每个组件会明确列出限制和验收状态。
+
+## 开发与测试
+
+Discord Prism 离线检查：
+
+```sh
+cd widgets/DiscordPrism
+npm install
+npm test
+```
+
+包括严格 TypeScript 核心编译、TS/TSX 语法检查、模拟网络/安全存储测试及视图树检查。没有伪造原生声明；Scripting 对应版本的官方类型、WidgetKit 布局和 OAuth 回调需实际设备验证。

@@ -1,0 +1,43 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict'),test=require('node:test')
+const ts=require('typescript'),crypto=require('node:crypto'),core=require('./build/core.js')
+const root=path.resolve(__dirname,'..')
+function loadNative(){
+ const keys=new Map(),store=new Map(),calls=[],widgets=[],auth=[]
+ const Data={fromString:s=>data(Buffer.from(s))}
+ function data(b){return {toBase64String:()=>b.toString('base64'),toUint8Array:()=>new Uint8Array(b)}}
+ const Keychain={get:k=>keys.get(k)||null,set:(k,v)=>{keys.set(k,v);return true},remove:k=>{keys.delete(k);return true},contains:k=>keys.has(k),getData:k=>keys.get(k)||null,setData:(k,v)=>{keys.set(k,v);return true}}
+ class OAuth2{constructor(c){this.options=c}async authorize(options){auth.push({config:this.options,options});return {oauthToken:'fixture-access',oauthRefreshToken:'fixture-refresh',oauthTokenExpiresAt:Date.now()+3600000}}}
+ const module={exports:{}}
+ const native=fs.readFileSync(path.join(root,'native.ts'),'utf8')
+ const js=ts.transpileModule(native,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText
+ const context={module,exports:module.exports,require:n=>n==='scripting'?{Script:{name:'Discord Prism',createOAuthCallbackURLScheme:n=>'scripting://oauth_callback/'+encodeURIComponent(n)},Widget:{reloadAll:()=>widgets.push('reload')}}:n==='./core'?core:null,
+  Storage:{get:k=>store.get(k),set:(k,v)=>store.set(k,v)},Keychain,Data,Crypto:{generateSymmetricKey:n=>data(crypto.randomBytes(n/8)),sha256:d=>data(crypto.createHash('sha256').update(d.toUint8Array()).digest())},OAuth2,
+  UIImage:{fromData:d=>({image:d})},fetch:async(u,init)=>{calls.push({u,init});return {ok:true,status:200,headers:{get:()=>null},json:async()=>u.endsWith('/connections')?[]:{id:'80351110224678912',username:'tester'},data:async()=>data(Buffer.from('fake-png'))}},console}
+ vm.runInNewContext(js,context,{filename:'native.js'})
+ return {api:module.exports,keys,store,calls,widgets,auth}
+}
+test('native login generates S256 PKCE and random state without requesting secrets',async()=>{
+ const e=loadNative();await e.api.login({clientId:'123456789012345678',showPrivate:false})
+ const a=e.auth[0];assert.equal(a.config.consumerSecret,'');assert.equal(a.options.scope,'identify connections');assert.equal(a.options.codeChallengeMethod,'S256');assert.match(a.options.codeVerifier,/^[A-Za-z0-9_-]{43}$/);assert.match(a.options.state,/^[A-Za-z0-9_-]{43}$/)
+ const expected=crypto.createHash('sha256').update(a.options.codeVerifier).digest('base64url');assert.equal(a.options.codeChallenge,expected)
+ assert.equal(a.options.callbackURL,'scripting://oauth_callback/Discord%20Prism');assert.equal(e.calls.length,2);assert.equal(e.widgets.length,1)
+})
+test('native invalid client ID blocks OAuth window',async()=>{const e=loadNative();await assert.rejects(e.api.login({clientId:'bad',showPrivate:false}));assert.equal(e.auth.length,0)})
+test('native logout clears session, cached profile and avatar',async()=>{const e=loadNative();await e.api.login({clientId:'123456789012345678',showPrivate:false});e.keys.set('discord-prism.avatar.v1','fake');e.keys.set('discord-prism.avatar-id.v1','old');await e.api.logout();assert.equal(e.keys.size,0)})
+test('native image identity mismatch never returns another user avatar',()=>{const e=loadNative();e.keys.set('discord-prism.avatar.v1','fake');e.keys.set('discord-prism.avatar-id.v1','other-user:other-avatar');assert.equal(e.api.cachedAvatar({user:{id:'80351110224678912',avatar:'abc'}}),null)})
+test('native private account setting defaults to hidden',()=>{const e=loadNative();assert.equal(e.api.config().showPrivate,false)})
+const jsx=(type,props)=>typeof type==='function'?type(props):({type,props})
+const jsxRuntime={jsx,jsxs:jsx,Fragment:'Fragment'}
+function viewModule(){
+ const scripting={};for(const n of ['VStack','HStack','ZStack','Text','Image','Spacer','Circle','RoundedRectangle'])scripting[n]=n
+ const module={exports:{}};const output=ts.transpileModule(fs.readFileSync(path.join(root,'views.tsx'),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,jsxImportSource:'scripting'}}).outputText
+ vm.runInNewContext(output,{module,exports:module.exports,require:n=>n==='scripting'?scripting:n==='scripting/jsx-runtime'?jsxRuntime:core,Date,console})
+ return module.exports
+}
+function walk(n,result=[]){if(Array.isArray(n)){for(const c of n)walk(c,result)}else if(n&&typeof n==='object'){result.push(n);walk(n.props?.children,result)}return result}
+function texts(tree){return walk(tree).filter(n=>n.type==='Text').map(n=>n.props.children).flat().join(' ')}
+for(const family of ['systemSmall','systemMedium','systemLarge']){
+ test(`view ${family}: demo is explicitly marked and names are not interpolated as HTML`,()=>{const v=viewModule(),e=loadNative();const tree=v.PrismCard({snapshot:e.api.DEMO,family,demo:true});assert.ok(texts(tree).includes('DEMO'));assert.ok(texts(tree).includes('非真实账号'));assert.equal(tree.props.widgetBackground.gradient.length,3)})
+ test(`view ${family}: logged out has no invented profile or online status`,()=>{const tree=viewModule().PrismCard({snapshot:null,family});assert.ok(!texts(tree).includes('在线'));assert.ok(texts(tree).includes('点击登录'))})
+}
+test('medium displays two account rows, large displays five',()=>{const v=viewModule(),e=loadNative();function count(family){return walk(v.PrismCard({snapshot:e.api.DEMO,family})).filter(n=>n.type==='HStack'&&n.props.background==='rgba(255,255,255,0.055)').length}assert.equal(count('systemMedium'),2);assert.equal(count('systemLarge'),5)})

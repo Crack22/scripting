@@ -1,0 +1,9 @@
+node_modules/
+**/tests/build/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+*credentials*
+*session-cache*
