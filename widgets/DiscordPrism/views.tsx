@@ -117,12 +117,12 @@ export function PrismCard({snapshot,notice='',image=null,family='systemMedium',d
       <Spacer minLength={0}/>
       <Footer snapshot={snapshot} notice={notice} demo={demo}/>
     </VStack> : <VStack alignment="leading" spacing={0}>
-      <HStack alignment="top" spacing={12} padding={{top:8}}>
-        <VStack alignment="leading" spacing={3} frame={{width:98}}>
+      <HStack alignment="center" spacing={12} padding={{top:8}}>
+        <VStack alignment="center" spacing={3} frame={{width:98}}>
           <Avatar name={name} image={image} size={36}/>
-          <Text font={17} fontWeight="semibold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.68} padding={{top:3}}>{name}</Text>
-          <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1}>{handle(user)}</Text>
-          <Text font={8} foregroundStyle={COLORS.accent} lineLimit={1}>注册 {age}</Text>
+          <Text font={17} fontWeight="semibold" foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.68} multilineTextAlignment="center" padding={{top:3}}>{name}</Text>
+          <Text font={8.5} foregroundStyle={COLORS.sub} lineLimit={1} multilineTextAlignment="center">{handle(user)}</Text>
+          <Text font={8} foregroundStyle={COLORS.accent} lineLimit={1} multilineTextAlignment="center">注册 {age}</Text>
         </VStack>
         <VStack alignment="leading" spacing={0} frame={{maxWidth:'infinity'}}>
           <HStack padding={{bottom:1}}>
