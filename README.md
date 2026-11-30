@@ -16,7 +16,7 @@ Scripting iOS 主屏幕小组件与实用脚本集合。集中保存源码、安
 
 ![LDStatus 设计预览（非真机渲染）](docs/LDStatus-preview.jpg)
 
-[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A//raw.githubusercontent.com/Crack22/scripting/main/downloads/LDStatus-0.1.0.zip%22%5D) · [直接下载 ZIP](https://raw.githubusercontent.com/Crack22/scripting/main/downloads/LDStatus-0.1.0.zip)
+[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A//cdn.jsdelivr.net/gh/Crack22/scripting%40main/downloads/LDStatus-0.1.0.zip%22%5D) · [直接下载 ZIP](https://cdn.jsdelivr.net/gh/Crack22/scripting@main/downloads/LDStatus-0.1.0.zip)
 
 导入后先打开脚本（不是组件），点「登录并同步」在弹出窗口登录 Linux.do，随后到 iOS 主屏幕添加 Scripting 小组件并选择 **LDStatus**。小组件不能联网，数据在脚本内同步后写入本机快照。
 
