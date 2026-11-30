@@ -87,6 +87,26 @@ export function chooseConnections(items: Connection[], selected?: string[] | nul
   const byKey = new Map(items.map(c => [connectionKey(c), c]))
   return selected.map(k => byKey.get(k)).filter((c): c is Connection => !!c)
 }
+// Steam's public XML exposes memberSince as an English date ("July 17, 2008"),
+// not a Unix timestamp. Some mirrors still use seconds, so accept both.
+export function parseSteamSince(xml: string, now = Date.now()): number | null {
+  const match = xml.match(/<memberSince>\s*([^<]+?)\s*<\/memberSince>/)
+  if (!match) return null
+  const raw = match[1].trim()
+  let timestamp = NaN
+  if (/^\d{9,11}$/.test(raw)) timestamp = Number(raw) * 1000
+  else {
+    const months: Record<string, number> = {January:0,February:1,March:2,April:3,May:4,June:5,
+      July:6,August:7,September:8,October:9,November:10,December:11}
+    const parts = raw.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/)
+    if (parts && months[parts[1]] !== undefined) timestamp = Date.UTC(Number(parts[3]), months[parts[1]], Number(parts[2]))
+    else {
+      const parsed = Date.parse(raw)
+      if (Number.isFinite(parsed)) timestamp = parsed
+    }
+  }
+  return Number.isFinite(timestamp) && timestamp > Date.UTC(2003,0,1) && timestamp < now ? timestamp : null
+}
 export function displayName(u: Profile): string { return u.global_name || u.username }
 export function handle(u: Profile): string {
   return u.discriminator && u.discriminator !== '0' ? `${u.username}#${u.discriminator}` : `@${u.username}`

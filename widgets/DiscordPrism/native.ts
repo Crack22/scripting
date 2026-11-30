@@ -1,6 +1,6 @@
 // Scripting adapter. Credentials and profile cache live only in this script's Keychain.
 import { Script, Widget } from 'scripting'
-import { Config, Connection, DiscordClient, IO, KEYS, Model, SafeError, Session, Snapshot, avatarURL, parse, validClientId } from './core'
+import { Config, Connection, DiscordClient, IO, KEYS, Model, SafeError, Session, Snapshot, avatarURL, parse, parseSteamSince, validClientId } from './core'
 const CONFIG_KEY = 'discord-prism.config.v1'
 const AVATAR_KEY = 'discord-prism.avatar.v1'
 const AVATAR_ID_KEY = 'discord-prism.avatar-id.v1'
@@ -76,12 +76,10 @@ async function lookupSince(connection: Connection): Promise<number | null> {
       return plausible(t) ? t : null
     }
     if (connection.type === 'steam' && /^\d{17}$/.test(connection.id)) {
-      const r = await fetch(`https://steamcommunity.com/profiles/${connection.id}?xml=1`, {timeout:6})
+      const r = await fetch(`https://steamcommunity.com/profiles/${connection.id}?xml=1&l=english`, {timeout:6})
       if (!r.ok) return null
       const text = await r.text()
-      const match = text.match(/<memberSince>\s*(\d{9,11})\s*<\/memberSince>/)
-      const t = match ? Number(match[1]) * 1000 : NaN
-      return plausible(t) ? t : null
+      return parseSteamSince(text)
     }
   } catch {}
   return null

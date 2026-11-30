@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const {DiscordClient,KEYS,SafeError,visibleConnections,joined,avatarURL,handle,form,safeMessage,SCOPES,accountAge,connectionAge,chooseConnections} = require('./build/core.js')
+const {DiscordClient,KEYS,SafeError,visibleConnections,joined,avatarURL,handle,form,safeMessage,SCOPES,accountAge,connectionAge,chooseConnections,parseSteamSince} = require('./build/core.js')
 const config={clientId:'123456789012345678',showPrivate:false}
 const user={id:'80351110224678912',username:'tester',global_name:'Test',avatar:'abc',email:'must-not-cache@example.invalid'}
 const connections=[
@@ -61,4 +61,11 @@ test('selected connections preserve a stable order and ignore stale keys',()=>{
   assert.deepEqual(chosen.map(c=>c.name),['private','public'])
   assert.equal(chooseConnections(connections,null).length,3)
   assert.equal(chooseConnections(connections,[]).length,0)
+})
+
+test('Steam public XML date text is parsed, not treated as a number',()=>{
+  assert.equal(parseSteamSince('<profile><memberSince>July 17, 2008</memberSince></profile>',Date.UTC(2026,0,1)),Date.UTC(2008,6,17))
+  assert.equal(parseSteamSince('<memberSince>1607731200</memberSince>',Date.UTC(2026,0,1)),1607731200000)
+  assert.equal(parseSteamSince('<profile><privacyState>friendsonly</privacyState></profile>',Date.now()),null)
+  assert.equal(parseSteamSince('<memberSince>999</memberSince>',Date.now()),null)
 })
