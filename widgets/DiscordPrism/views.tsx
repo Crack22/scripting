@@ -40,13 +40,12 @@ function ConnectionRow({connection,icons,compact=false}:{connection:Snapshot['co
   if (compact) return <VStack alignment="leading" spacing={1} padding={{vertical:3}}>
     <HStack spacing={6}>
       <BrandIcon type={connection.type} icons={icons} size={12} symbol={symbol} tint={tint}/>
-      <Text font={9.5} foregroundStyle={COLORS.sub} lineLimit={1}>{title}</Text>
-      <Text font={12} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.72}>{connection.name}</Text>
+      <Text font={13.5} foregroundStyle={COLORS.text} lineLimit={1} minScaleFactor={0.72}>{connection.name}</Text>
       <Spacer minLength={2}/>
       {connection.visibility !== 1 ? <Image systemName="lock.fill" font={8} foregroundStyle={COLORS.faint}/> : null}
     </HStack>
     <HStack spacing={5} padding={{leading:18}}>
-      <Text font={8} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>注册 {age || '未公开'}</Text>
+      <Text font={8.5} foregroundStyle={age?COLORS.accent:COLORS.faint} lineLimit={1}>注册 {age || '未公开'}</Text>
       <Text font={8} foregroundStyle={COLORS.faint} lineLimit={1}>· {connection.verified ? '已验证' : '未验证'}</Text>
     </HStack>
   </VStack>
