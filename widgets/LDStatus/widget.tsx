@@ -1,16 +1,6 @@
 import { HStack, Image, Script, Spacer, Text, VStack, Widget, ZStack } from "scripting"
-import {
-  SiteConfig,
-  SITES,
-  Snapshot,
-  fmtAgo,
-  fmtNum,
-  gaps,
-  metCount,
-  overallPct,
-  PRIORITY_METRICS,
-  ratioOf,
-} from "./lib/model"
+import { SITES, fmtAgo, fmtNum, gaps, metCount, overallPct, PRIORITY_METRICS } from "./lib/model"
+import type { SiteConfig, Snapshot } from "./lib/model"
 import { loadHistory, loadPrefs, loadSnapshot } from "./lib/store"
 import { BG, C, LevelChip, MetricBlock, MetricLine, Ring } from "./lib/ui"
 

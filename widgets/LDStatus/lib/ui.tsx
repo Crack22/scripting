@@ -1,5 +1,6 @@
 import { Circle, HStack, Image, Spacer, Text, VStack, ZStack } from "scripting"
-import { Requirement, fmtNum, ratioOf } from "./model"
+import { fmtNum, ratioOf } from "./model"
+import type { Requirement } from "./model"
 
 export const C = {
   bgTop: "#0F1218",

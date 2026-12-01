@@ -1,12 +1,10 @@
 import {
   Button,
-  Dialog,
   HStack,
   Image,
   List,
   Navigation,
   NavigationStack,
-  Picker,
   Script,
   Section,
   Spacer,
@@ -16,18 +14,8 @@ import {
   Widget,
   useState,
 } from "scripting"
-import {
-  HistoryPoint,
-  Requirement,
-  SITES,
-  Snapshot,
-  fmtAgo,
-  fmtNum,
-  gaps,
-  metCount,
-  overallPct,
-  ratioOf,
-} from "./lib/model"
+import { SITES, fmtAgo, fmtNum, gaps, metCount, overallPct, ratioOf } from "./lib/model"
+import type { HistoryPoint, Requirement, Snapshot } from "./lib/model"
 import {
   clearSite,
   loadHistory,
@@ -38,6 +26,8 @@ import {
 } from "./lib/store"
 import { scrape } from "./lib/scrape"
 import { C, LevelChip, MetricBlock, Ring } from "./lib/ui"
+
+declare const Dialog: any
 
 function siteOf(id: string) {
   return SITES.find(s => s.id === id) ?? SITES[0]
@@ -96,7 +86,12 @@ function ReqRow(props: { r: Requirement }) {
 
 function EmptyCard() {
   return (
-    <VStack spacing={8} padding={{ vertical: 16 }} alignment="center">
+    <VStack
+      spacing={8}
+      padding={{ vertical: 18 }}
+      alignment="center"
+      frame={{ maxWidth: "infinity", alignment: "center" }}
+    >
       <Image
         systemName="shield.lefthalf.filled"
         resizable
@@ -221,25 +216,33 @@ function Main() {
         </Section>
 
         <Section header={<Text fontWeight="semibold">站点</Text>} footer={<Text font={11} foregroundStyle={C.faint}>两个站点数据独立保存。小组件默认跟随这里的选择，也可在小部件参数里填 linux.do 或 idcflare.com 覆盖。</Text>}>
-          <Picker
-            value={prefs.site}
-            onChanged={(v: any) => switchSite(String(v))}
-            pickerStyle="segmented"
-          >
+          <HStack spacing={10}>
             {SITES.map(s => (
-              <Text tag={s.id}>{s.label}</Text>
+              <Button
+                title={s.label}
+                buttonStyle={prefs.site === s.id ? "borderedProminent" : "bordered"}
+                action={() => switchSite(s.id)}
+              />
             ))}
-          </Picker>
+          </HStack>
         </Section>
 
         <Section header={<Text fontWeight="semibold">同步</Text>}>
           <Button
-            title={busy ? "正在同步…" : "登录并同步"}
-            systemImage="person.badge.key"
             buttonStyle="borderedProminent"
             disabled={busy}
             action={() => sync(true)}
-          />
+          >
+            <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
+              <Image
+                systemName="person.badge.key"
+                resizable
+                scaleToFit
+                frame={{ width: 16, height: 16 }}
+              />
+              <Text fontWeight="semibold">{busy ? "正在同步…" : "登录并同步"}</Text>
+            </HStack>
+          </Button>
           <Button
             title="仅刷新数据"
             systemImage="arrow.triangle.2.circlepath"
@@ -296,9 +299,27 @@ function Main() {
         </Section>
 
         <Section header={<Text fontWeight="semibold">组件预览</Text>}>
-          <Button title="小尺寸" systemImage="square" action={() => preview("systemSmall")} />
-          <Button title="中尺寸" systemImage="rectangle" action={() => preview("systemMedium")} />
-          <Button title="大尺寸" systemImage="rectangle.portrait" action={() => preview("systemLarge")} />
+          <Button action={() => preview("systemSmall")}>
+            <HStack spacing={8}>
+              <Text>小尺寸</Text>
+              <Spacer />
+              <Text font={12} foregroundStyle={C.faint}>158 × 158</Text>
+            </HStack>
+          </Button>
+          <Button action={() => preview("systemMedium")}>
+            <HStack spacing={8}>
+              <Text>中尺寸</Text>
+              <Spacer />
+              <Text font={12} foregroundStyle={C.faint}>338 × 158</Text>
+            </HStack>
+          </Button>
+          <Button action={() => preview("systemLarge")}>
+            <HStack spacing={8}>
+              <Text>大尺寸</Text>
+              <Spacer />
+              <Text font={12} foregroundStyle={C.faint}>338 × 354</Text>
+            </HStack>
+          </Button>
         </Section>
 
         <Section header={<Text fontWeight="semibold">数据</Text>}>
@@ -319,7 +340,13 @@ function Main() {
 }
 
 async function run() {
-  await Navigation.present(<Main />)
+  try {
+    await Navigation.present(<Main />)
+  } catch (e) {
+    try {
+      await Dialog.alert({ title: "LDStatus 启动失败", message: e instanceof Error ? e.message + "\n" + (e.stack || "") : String(e) })
+    } catch {}
+  }
   Script.exit()
 }
 

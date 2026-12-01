@@ -1,11 +1,7 @@
-import { WebViewController } from "scripting"
-import {
-  REVERSE_RE,
-  Snapshot,
-  SiteConfig,
-  targetsForLevel,
-  type Requirement,
-} from "./model"
+declare const WebViewController: any
+
+import { REVERSE_RE, targetsForLevel } from "./model"
+import type { Requirement, Snapshot, SiteConfig } from "./model"
 
 export type ExtractResult = {
   stage: string
@@ -340,6 +336,9 @@ export async function scrape(
   site: SiteConfig,
   interactive: boolean,
 ): Promise<ScrapeResult> {
+  if (typeof WebViewController === "undefined" || !WebViewController) {
+    return { ok: false, stage: "no-webview", message: "当前 Scripting 版本不支持网页容器，无法读取页面。" }
+  }
   const webView = new WebViewController({ preferredContentMode: "mobile" })
   try {
     await webView.loadURL(site.connectUrl)

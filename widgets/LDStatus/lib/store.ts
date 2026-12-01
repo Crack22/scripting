@@ -1,29 +1,29 @@
-import { Storage } from "scripting"
-import {
-  DEFAULT_PREFS,
-  HistoryPoint,
-  Prefs,
-  Snapshot,
-  SiteId,
-  overallPct,
-  metCount,
-} from "./model"
+declare const Storage: any
+
+import { DEFAULT_PREFS, overallPct, metCount } from "./model"
+import type { HistoryPoint, Prefs, Snapshot, SiteId } from "./model"
 
 const SNAP_KEY = (site: SiteId) => `snapshot:${site}`
 const HIST_KEY = (site: SiteId) => `history:${site}`
 const PREFS_KEY = "prefs"
 
+function hasStorage(): boolean {
+  return typeof Storage !== "undefined" && !!Storage
+}
+
 export function loadSnapshot(site: SiteId): Snapshot | null {
-  return Storage.get<Snapshot>(SNAP_KEY(site))
+  if (!hasStorage()) return null
+  return Storage.get(SNAP_KEY(site)) as Snapshot | null
 }
 
 export function saveSnapshot(site: SiteId, snap: Snapshot): void {
+  if (!hasStorage()) return
   Storage.set(SNAP_KEY(site), snap)
   pushHistory(site, snap)
 }
 
 export function loadPrefs(): Prefs {
-  const p = Storage.get<Partial<Prefs>>(PREFS_KEY)
+  const p = hasStorage() ? (Storage.get(PREFS_KEY) as Partial<Prefs> | null) : null
   if (!p) return { ...DEFAULT_PREFS }
   return {
     site: p.site === "idcflare.com" ? "idcflare.com" : "linux.do",
@@ -33,11 +33,13 @@ export function loadPrefs(): Prefs {
 }
 
 export function savePrefs(prefs: Prefs): void {
+  if (!hasStorage()) return
   Storage.set(PREFS_KEY, prefs)
 }
 
 export function loadHistory(site: SiteId): HistoryPoint[] {
-  const list = Storage.get<HistoryPoint[]>(HIST_KEY(site))
+  if (!hasStorage()) return []
+  const list = Storage.get(HIST_KEY(site)) as HistoryPoint[] | null
   return Array.isArray(list) ? list : []
 }
 
@@ -60,10 +62,11 @@ export function pushHistory(site: SiteId, snap: Snapshot): void {
   if (idx >= 0) list[idx] = point
   else list.push(point)
   const trimmed = list.slice(-90)
-  Storage.set(HIST_KEY(site), trimmed)
+  if (hasStorage()) Storage.set(HIST_KEY(site), trimmed)
 }
 
 export function clearSite(site: SiteId): void {
+  if (!hasStorage()) return
   Storage.remove(SNAP_KEY(site))
   Storage.remove(HIST_KEY(site))
 }
