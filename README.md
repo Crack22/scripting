@@ -2,9 +2,25 @@
 
 Scripting iOS 主屏幕小组件与实用脚本集合。集中保存源码、安装包与简明使用说明，方便自用和分享。
 
-![Discord Prism 设计预览（非真机渲染）](docs/preview.jpg)
+![Discord Prism 真机小组件截图（个人信息已打码）](docs/preview.jpg)
 
-> 图中为设计预览，不是 Scripting / WidgetKit 真机渲染。
+> 真机截图；头像、昵称与账号信息已打码。
+
+## Discord Prism
+
+把 Discord 身份，安静地放在主屏幕。
+
+Discord Prism 是一张深色极简的 Discord 身份卡。它把头像、昵称、账号注册时长，以及 Steam、GitHub、Spotify、X 等关联应用，收进一张不打扰的主屏幕小组件。
+
+- 小／中／大三种尺寸，深色留白与细线边框
+- 关联应用同时显示平台名、账号名和平台公开的注册时长
+- 脚本内自由勾选组件展示哪些应用
+- Discord 官方只读授权，只请求基本资料与关联账号
+- 凭据保存在本机 Keychain，不上传自建服务器
+
+**不喧哗，只展示真正的你。**
+
+[打开介绍页](https://crack22.github.io/scripting/)
 
 ## 快速安装 Discord Prism
 
@@ -20,26 +36,13 @@ Discord Prism 固定入口：
 
 `https://raw.githubusercontent.com/Crack22/scripting/main/downloads/DiscordPrism-latest.zip`
 
-LDStatus 固定入口：
-
-`https://raw.githubusercontent.com/Crack22/scripting/main/downloads/LDStatus-latest.zip`
-
 自动更新需要在 Scripting 的脚本设置里把远程来源设为这个地址，并设置检查间隔（最小 1800 秒），再打开 App 的全局“自动更新”。受 iOS 后台调度限制，不保证准时执行。
-
-## 快速安装 LDStatus
-
-![LDStatus 设计预览（非真机渲染）](docs/LDStatus-preview.jpg)
-
-[一键导入 Scripting（ZIP）](https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A//cdn.jsdelivr.net/gh/Crack22/scripting%40main/downloads/LDStatus-latest.zip%22%5D) · [直接下载 ZIP](https://cdn.jsdelivr.net/gh/Crack22/scripting@main/downloads/LDStatus-latest.zip)
-
-导入后先打开脚本（不是组件），点「登录并同步」在弹出窗口登录 Linux.do，随后到 iOS 主屏幕添加 Scripting 小组件并选择 **LDStatus**。小组件不能联网，数据在脚本内同步后写入本机快照。
 
 ## 组件
 
 | 组件 | 功能 | 状态 |
 | --- | --- | --- |
-| [Discord Prism](widgets/DiscordPrism/) | 深色极简个人名片、Discord 官方授权、逐项注册时长、自选展示、查看 Steam／GitHub 等关联应用；小／中／大主屏幕组件 | 0.3.6 测试版，原生登录及布局待真机验收 |
-| [LDStatus](widgets/LDStatus/) | Linux.do / IDCFlare 信任等级进度、12 项升级要求、缺口提示、90 天记录；小／中／大与锁屏组件，中组件指标可自选 | 0.1.4 测试版，脚本界面已在真机打开，登录抓取与组件渲染待验收 |
+| [Discord Prism](widgets/DiscordPrism/) | 深色极简个人名片、Discord 官方授权、逐项注册时长、自选展示、查看 Steam／GitHub 等关联应用；小／中／大主屏幕组件 | 0.3.6 · 核心功能已真机验收 |
 
 组件目录内提供完整源码及 README；`downloads/` 放可导入的 ZIP。尚未合并的组件请查看 Pull requests，不代表稳定版发布。
 
@@ -58,15 +61,6 @@ Discord Prism 离线检查：
 cd widgets/DiscordPrism
 npm install
 npm test
-```
-
-LDStatus 语法检查（需要 esbuild）：
-
-```sh
-cd widgets/LDStatus
-for f in index.tsx widget.tsx lib/*.ts lib/*.tsx; do
-  esbuild "$f" --bundle --external:scripting --jsx=preserve --outfile=/dev/null
-done
 ```
 
 包括严格 TypeScript 核心编译、TS/TSX 语法检查、模拟网络/安全存储测试及视图树检查。没有伪造原生声明；Scripting 对应版本的官方类型、WidgetKit 布局和 OAuth 回调需实际设备验证。
