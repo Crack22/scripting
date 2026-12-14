@@ -1,5 +1,5 @@
 import { t } from "./i18n"
-import { HStack, Spacer, Text, VStack, ZStack } from "scripting"
+import { HStack, Image, Spacer, Text, VStack, ZStack } from "scripting"
 import { fmtNum, metCount, ratioOf } from "./model"
 import type { Requirement, Snapshot } from "./model"
 
@@ -25,13 +25,36 @@ export function Brand({ small = false }: { small?: boolean }) {
   </HStack>
 }
 
-export function Masthead({ snap, small = false }: { snap: Snapshot; small?: boolean }) {
-  return <HStack spacing={small ? 3 : 8} alignment="center">
+export const medals = [
+  { name: "badgeClassic", icon: "shield.lefthalf.filled", ink: C.accent, wash: C.tint },
+  { name: "badgeGold", icon: "crown.fill", ink: {light:"#895205",dark:"#FFD68A"}, wash: {light:"#FFF1D6",dark:"#3E301D"} },
+  { name: "badgeViolet", icon: "sparkles", ink: {light:"#6841AC",dark:"#CCB5FF"}, wash: {light:"#EFE8FF",dark:"#312747"} },
+  { name: "badgeBlue", icon: "diamond.fill", ink: C.ink, wash: {light:"#E3EEFF",dark:"#1F324F"} },
+  { name: "badgeRose", icon: "rosette", ink: {light:"#9F3750",dark:"#FFADC0"}, wash: {light:"#FFE7EC",dark:"#452633"} },
+  { name: "badgeMono", icon: "laurel.leading", ink: C.text, wash: C.track },
+] as const
+
+export function Medal({level, index, small=false}: {level:number; index:number; small?:boolean}) {
+  const m = medals[index] || medals[0], w = small ? 11 : 13
+  if (index === 5) return <HStack spacing={1} alignment="center">
+    <Image systemName="laurel.leading" resizable scaleToFit frame={{width: w-3,height:w+2}} foregroundStyle={C.muted} />
+    <Text font={w-1} fontDesign="rounded" fontWeight="bold" lineLimit={1} foregroundStyle={C.text}>{`TL${level >= 0 ? level : "—"}`}</Text>
+    <Image systemName="laurel.trailing" resizable scaleToFit frame={{width: w-3,height:w+2}} foregroundStyle={C.muted} />
+  </HStack>
+  return <HStack spacing={small ? 3 : 4} alignment="center" padding={{vertical:3,horizontal:small ? 6 : 8}}
+    background={m.wash} clipShape="capsule">
+    <Image systemName={m.icon} resizable scaleToFit frame={{width:w,height:w}} foregroundStyle={m.ink} />
+    <Text font={small ? 10 : 11.5} fontDesign="rounded" fontWeight="bold" lineLimit={1} foregroundStyle={m.ink}>{`TL${level >= 0 ? level : "—"}`}</Text>
+  </HStack>
+}
+
+export function Masthead({snap,small=false,badgeStyle=0,note,warning=false}: {snap:Snapshot; small?:boolean; badgeStyle?:number; note?:string; warning?:boolean}) {
+  return <HStack spacing={small ? 2 : 7} alignment="center">
     <Brand small={small} />
-    {!small && snap.username ? <Text font={11} lineLimit={1} foregroundStyle={C.faint}>{`@${snap.username}`}</Text> : null}
-    <Spacer />
-    <Text font={small ? 10 : 11} fontDesign="rounded" fontWeight="bold" foregroundStyle={C.accent}
-      padding={{ vertical: 3, horizontal: 7 }} background={C.tint} cornerRadius={7}>{`TL${snap.level >= 0 ? snap.level : "—"}`}</Text>
+    {!small && snap.username ? <Text font={11} lineLimit={1} minScaleFactor={0.75} foregroundStyle={C.faint}>{`@${snap.username}`}</Text> : null}
+    <Spacer minLength={1} />
+    {!small && note ? <Text font={10} fontDesign="rounded" lineLimit={1} foregroundStyle={warning ? C.warn : C.faint}>{note}</Text> : null}
+    <Medal level={snap.level} index={badgeStyle} small={small} />
   </HStack>
 }
 

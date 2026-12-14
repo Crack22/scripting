@@ -17,7 +17,7 @@ export type ExtractResult = {
 // 序列化后在网页内独立执行。所有读数都来自页面，缺失与 0 严格区分。
 function pageExtract(): ExtractResult {
   const out: ExtractResult = {
-    stage: "not-logged-in", url: location.href, title: document.title,
+    stage: "unknown", url: location.href, title: document.title,
     username: "", level: -1, window: "", allMet: null, reqs: [],
   }
   if (!document.body) return out
@@ -33,6 +33,14 @@ function pageExtract(): ExtractResult {
     out.stage = "challenge"
     return out
   }
+  // 仅明确的登录界面才标记为未登录。网络异常和陌生页面不能作为登出证据。
+  const signIn = /^(?:登录|登入|请先登录|請先登入|登录linux\.do|登入linux\.do|log(?:in|on)|signin|ログイン)$/i
+  const prompt = /请先登录|請先登入|登录后方可|需要重新登录|pleasesignin|pleaselogin/i
+  if (!/访问天数|阅读帖子|浏览话题|已完成:?\d+\//.test(body) && (
+    signIn.test(body) || prompt.test(body.slice(0,220)) ||
+    /^https:\/\/(?:connect\.)?linux\.do\/(?:login|session\/login)(?:[/?#]|$)/i.test(out.url) ||
+    Array.from(root.querySelectorAll('button,a,[role="button"]')).some(el => signIn.test(clean(el.textContent || '')))
+  )) { out.stage = "not-logged-in"; return out }
   // 等级是展示信息，不作为读取升级指标的前置条件。优先采用明确的本人信息。
   const hello = body.match(/(?:你好|您好|欢迎回来),?[^()]{0,64}\(([^()]{1,40})\)[:·,]?(?:信任级别|信任等级|TL)?([0-4])级/i)
   out.username = hello ? hello[1].replace(/^@/, "") : (root.textContent || "").match(/@([\w.-]{1,32})/)?.[1] || ""
@@ -204,7 +212,7 @@ export function buildSnapshot(raw: ExtractResult, site: SiteConfig): Snapshot {
 
 export async function scrape(site: SiteConfig, interactive: boolean): Promise<ScrapeResult> {
   const messages: Record<string, string> = {
-    challenge: t("challenge"), "not-logged-in": t("intro"), level: t("level"),
+    challenge: t("challenge"), "not-logged-in": t("loginExpiredBody"), level: t("level"),
     partial: t("partial"), conflict: t("conflict"),
   }
   if (typeof WebViewController === "undefined" || !WebViewController) {
@@ -224,7 +232,7 @@ export async function scrape(site: SiteConfig, interactive: boolean): Promise<Sc
     }
     return raw
   }
-  const needsLogin = (raw?: ExtractResult) => !raw || raw.stage === "not-logged-in" || raw.stage === "challenge"
+  const needsLogin = (raw?: ExtractResult) => !raw || raw.stage === "unknown" || raw.stage === "not-logged-in" || raw.stage === "challenge"
   try {
     await load()
     let raw = await read()

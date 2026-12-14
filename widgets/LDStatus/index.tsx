@@ -5,6 +5,7 @@ import {
   Image,
   List,
   Navigation,
+  Notification,
   NavigationStack,
   Script,
   Section,
@@ -13,26 +14,28 @@ import {
   Toggle,
   VStack,
   Widget,
-  useState,
+  useEffect, useRef, useState,
 } from "scripting"
-import { SITE as site, fmtAgo, fmtNum, gaps, metCount } from "./lib/model"
+import { SITE as site, timestamp, fmtNum, gaps, metCount } from "./lib/model"
 import type { HistoryPoint, Requirement, Snapshot } from "./lib/model"
 import {
   clearSite,
   loadHistory,
+  loadLoginCheck,
   loadPrefs,
   loadSnapshot,
+  saveLoginCheck,
   savePrefs,
   saveSnapshot,
 } from "./lib/store"
 import { scrape } from "./lib/scrape"
-import { C, Masthead, Score, values } from "./lib/ui"
+import { C, Masthead, Medal, medals, Score, values } from "./lib/ui"
 
 declare const Dialog: any
 
-function Header({ snap }: { snap: Snapshot }) {
+function Header({ snap, badgeStyle }: { snap: Snapshot; badgeStyle:number }) {
   return <VStack spacing={12} padding={{ vertical: 6 }}>
-    <Masthead snap={snap} />
+    <Masthead snap={snap} badgeStyle={badgeStyle} />
     <Score snap={snap} />
   </VStack>
 }
@@ -96,6 +99,26 @@ function Main() {
   const [snap, setSnap] = useState<Snapshot | null>(() => loadSnapshot(site.id))
   const [busy, setBusy] = useState(false)
   const [history, setHistory] = useState<HistoryPoint[]>(() => loadHistory(site.id))
+  const [loginCheck, setLoginCheck] = useState(() => loadLoginCheck())
+
+  const [showMedals, setShowMedals] = useState(false)
+  const [blocked, setBlocked] = useState(false)
+  const lock = useRef(false)
+  const mounted = useRef(true)
+  const fromWidget = Script.queryParameters?.page === "sync"
+  const expired = loginCheck?.stage === "not-logged-in"
+  const verify = loginCheck?.stage === "challenge"
+  const state = busy ? t("busy") : loginCheck?.ok ? t("active") : expired ? t("expired") : verify ? t("verify") : t("uncertain")
+  const tone = busy ? C.ink : loginCheck?.ok ? C.accent : loginCheck ? C.warn : C.muted
+  useEffect(() => {
+    mounted.current = true
+    function tick() {
+      if (!lock.current && mounted.current && loadPrefs().autoRefresh && loadSnapshot(site.id)) void sync(false, true)
+    }
+    tick()
+    const timer = setInterval(tick, 20*60*1000)
+    return () => { mounted.current = false; clearInterval(timer) }
+  }, [])
 
   const [choice, setChoice] = useState(() => languageChoice())
   async function chooseLanguage() {
@@ -119,38 +142,54 @@ function Main() {
     Widget.reloadAll()
   }
 
-  async function sync(interactive: boolean) {
-    if (busy) return
+  async function sync(interactive: boolean, quiet = false) {
+    if (lock.current) return
+    lock.current = true
     setBusy(true)
     try {
-      const res = await scrape(site, interactive)
+      const prev = loadSnapshot(site.id)
+      const res = await scrape(site, interactive).catch(() => ({ok:false, stage:"error", message:t("retry"),snapshot:undefined}))
+      if (!mounted.current) return
       if (!res.ok || !res.snapshot) {
-        await Dialog.alert({
-          title: t("failed"),
-          message: res.message || t("retry"),
-        })
+        const check = { at:Date.now(), ok:false, stage:res.stage, notified:!!loadLoginCheck()?.notified }
+        saveLoginCheck(check)
+        setLoginCheck(check)
+        Widget.reloadAll()
+        if (prev && res.stage === "not-logged-in" && !check.notified && loadPrefs().notify) {
+          try {
+            const scheduled = await Notification.schedule({
+              title: t("loginExpiredTitle"), body:t("loginExpiredBody"),
+              tapAction:{type:"runScript",scriptName:Script.name || "LDStatus"},
+            })
+            if (scheduled !== false) saveLoginCheck({...check,notified:true})
+            setBlocked(scheduled === false)
+          } catch { setBlocked(true) }
+        }
+        if (!quiet) await Dialog.alert({title:t("failed"),message:res.message || t("retry")})
         return
       }
       const next = res.snapshot
-      if (next.level < 0 && snap?.manualLevel && next.username && next.username.toLowerCase() === snap.username.toLowerCase()) {
-        next.level = snap.level
+      if (next.level < 0 && prev?.manualLevel && next.username && next.username.toLowerCase() === prev.username.toLowerCase()) {
+        next.level = prev.level
         next.manualLevel = true
       }
       saveSnapshot(site.id, next)
+      const check = {at:Date.now(),ok:true}
+      saveLoginCheck(check)
+      setLoginCheck(check)
+      setBlocked(false)
       setSnap(next)
       setHistory(loadHistory(site.id))
       Widget.reloadAll()
-      await Dialog.alert({
+      if (!quiet) await Dialog.alert({
         title: t("synced"),
         message: `${next.username ? "@"+next.username : site.label} · TL${next.level >= 0 ? next.level : "—"}\n${t("met")} · ${metCount(next.reqs)}/${next.reqs.length}`,
       })
     } catch (e) {
-      await Dialog.alert({
-        title: t("failed"),
-        message: e instanceof Error ? e.message : String(e),
-      })
+      if (!quiet) await Dialog.alert({title:t("failed"),message:e instanceof Error ? e.message : String(e)})
     } finally {
-      setBusy(false)
+      lock.current = false
+      if (mounted.current) setBusy(false)
     }
   }
 
@@ -189,7 +228,10 @@ function Main() {
   }
 
   async function doClear() {
+    if (lock.current) return
     clearSite(site.id)
+    setLoginCheck(null)
+    setBlocked(false)
     setSnap(null)
     setHistory([])
     Widget.reloadAll()
@@ -198,24 +240,17 @@ function Main() {
 
   return (
     <NavigationStack>
-      <List navigationTitle="LDStatus" navigationBarTitleDisplayMode="inline">
+      <List navigationTitle={fromWidget ? `LDStatus · ${t("sync")}` : "LDStatus"} navigationBarTitleDisplayMode="inline">
         <Section>
-          {snap ? <Header snap={snap} /> : <EmptyCard />}
-        </Section>
-
-        <Section>
-          <Button action={chooseLanguage} disabled={busy}>
-            <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
-              <Image systemName="globe" foregroundStyle={C.accent} />
-              <Text foregroundStyle={C.text} lineLimit={1} minScaleFactor={0.8}>{t('languageLabel')}</Text>
-              <Spacer />
-              <Text font={14} foregroundStyle={C.muted} lineLimit={1} minScaleFactor={0.8}>{languageOptions()[choice]}</Text>
-              <Image systemName="chevron.up.chevron.down" foregroundStyle={C.faint} />
-            </HStack>
-          </Button>
+          {snap ? <Header snap={snap} badgeStyle={prefs.badgeStyle || 0} /> : <EmptyCard />}
         </Section>
 
         <Section header={<Text fontWeight="semibold">{t("sync")}</Text>}>
+          <HStack spacing={8} padding={{vertical:3}}>
+            <Image systemName={loginCheck?.ok ? "checkmark.circle.fill" : expired ? "person.crop.circle.badge.exclamationmark" : verify ? "checkmark.shield" : "circle.dashed"} foregroundStyle={tone} />
+            <Text font={13} fontWeight="semibold" foregroundStyle={tone}>{state}</Text><Spacer />
+            {loginCheck ? <Text font={11} foregroundStyle={C.faint}>{t("checked")} · {timestamp(loginCheck.at)}</Text> : null}
+          </HStack>
           <Button
             buttonStyle="borderedProminent"
             disabled={busy}
@@ -240,11 +275,49 @@ function Main() {
             <Button disabled={busy} action={chooseLevel}
               title={snap.manualLevel ? `${t('chooseLevel')} · ${t('manual')} TL${snap.level}` : t('chooseLevel')} />
           ) : null}
-          {snap ? (
-            <Text font={11} foregroundStyle={C.faint}>
-              {`${t("last")} · ${fmtAgo(snap.fetchedAt)}${snap.window ? " · " + t("period",snap.window.replace(/\D/g,"")) : ""}`}
-            </Text>
-          ) : null}
+          {snap ? <Text font={11} foregroundStyle={C.faint}>{`${t("successTime")} · ${timestamp(snap.fetchedAt)}${snap.window ? " · " + t("period",snap.window.replace(/\D/g,"")) : ""}`}</Text> : null}
+          {!busy && loginCheck && !loginCheck.ok ? <Text font={12} foregroundStyle={C.warn}>{expired ? t("loginExpiredBody") : verify ? t("challenge") : t("retry")}</Text> : null}
+          {blocked ? <Text font={11} foregroundStyle={C.warn}>{t("blocked")}</Text> : null}
+        </Section>
+
+        <Section>
+          <Button action={chooseLanguage} disabled={busy}>
+            <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
+              <Image systemName="globe" foregroundStyle={C.accent} />
+              <Text foregroundStyle={C.text} lineLimit={1} minScaleFactor={0.8}>{t('languageLabel')}</Text>
+              <Spacer />
+              <Text font={14} foregroundStyle={C.muted} lineLimit={1} minScaleFactor={0.8}>{languageOptions()[choice]}</Text>
+              <Image systemName="chevron.up.chevron.down" foregroundStyle={C.faint} />
+            </HStack>
+          </Button>
+        </Section>
+
+        <Section>
+          <Button action={() => setShowMedals(!showMedals)}>
+            <HStack spacing={8} frame={{maxWidth:"infinity"}}>
+              <Image systemName="rosette" foregroundStyle={C.accent} />
+              <Text foregroundStyle={C.text}>{t("badgeStyle")}</Text>
+              <Spacer />
+              <Text font={13} foregroundStyle={C.muted}>{t(medals[prefs.badgeStyle || 0].name)}</Text>
+              <Image systemName={showMedals ? "chevron.up" : "chevron.down"} foregroundStyle={C.faint} />
+            </HStack>
+          </Button>
+          {showMedals ? medals.map((m,i) => (
+            <Button action={() => persistPrefs({...prefs,badgeStyle:i})}>
+              <HStack padding={{vertical:4}} spacing={10} frame={{maxWidth:"infinity"}}>
+                <Medal level={snap?.level ?? -1} index={i} />
+                <Text font={14} foregroundStyle={C.text}>{t(m.name)}</Text>
+                <Spacer />
+                {(prefs.badgeStyle || 0) === i ? <Image systemName="checkmark" foregroundStyle={C.accent} /> : null}
+              </HStack>
+            </Button>
+          )) : null}
+          {showMedals ? <Text font={11} foregroundStyle={C.muted}>{t("badgeHelp")}</Text> : null}
+        </Section>
+
+        <Section header={<Text fontWeight="semibold">{t("autoSync")}</Text>} footer={<Text font={11} foregroundStyle={C.faint}>{t("autoHelp")}</Text>}>
+          <Toggle title={t("autoSync")} value={prefs.autoRefresh !== false} onChanged={(v:boolean)=>persistPrefs({...prefs,autoRefresh:v})} />
+          <Toggle title={t("notify")} value={prefs.notify !== false} onChanged={(v:boolean)=>persistPrefs({...prefs,notify:v})} />
         </Section>
 
         {snap ? (
@@ -314,7 +387,7 @@ function Main() {
         </Section>
 
         <Section header={<Text fontWeight="semibold">{t("data")}</Text>}>
-          <Button title={t("clear")} systemImage="trash" role="destructive" action={doClear} />
+          <Button title={t("clear")} systemImage="trash" role="destructive" action={doClear} disabled={busy} />
           <Text font={11} foregroundStyle={C.faint}>
             {t("clearInfo")}
           </Text>
@@ -322,7 +395,7 @@ function Main() {
 
         <Section header={<Text fontWeight="semibold">{t("about")}</Text>}>
           <Text font={12} foregroundStyle={C.muted}>
-            LDStatus 0.2.2 · {t("info")}
+            LDStatus 0.2.3 · {t("info")}
           </Text>
         </Section>
       </List>

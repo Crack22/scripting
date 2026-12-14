@@ -1,21 +1,30 @@
 import { t, metric } from "./lib/i18n"
 import { HStack, Script, Spacer, Text, VStack, Widget } from "scripting"
-import { SITE, fmtAgo, focusRows, gaps, metCount } from "./lib/model"
+import { SITE, timestamp, focusRows, gaps, metCount } from "./lib/model"
 import type { Requirement, Snapshot } from "./lib/model"
-import { loadHistory, loadPrefs, loadSnapshot } from "./lib/store"
+import { loadLoginCheck, loadHistory, loadPrefs, loadSnapshot } from "./lib/store"
 import { Brand, C, Masthead, Meter, Score, values } from "./lib/ui"
 
-function Small({ snap }: { snap: Snapshot }) {
+function stamp(snap: Snapshot) {
+  const check = loadLoginCheck()
+  const warn = check && !check.ok ? (check.stage === "not-logged-in" ? t("expired") : check.stage === "challenge" ? t("verify") : t("stale")) : ""
+  const time = timestamp(snap.fetchedAt,true)
+  return {warn,time,label: warn ? `${warn} · ${time}` : `↻ ${time}`}
+}
+
+function Small({ snap, badgeStyle }: { snap: Snapshot; badgeStyle: number }) {
+  const status = stamp(snap)
   const gap = gaps(snap.reqs, 1)[0]
   return <VStack spacing={2} alignment="leading" frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-    <Masthead snap={snap} small />
+    <Masthead snap={snap} small badgeStyle={badgeStyle} />
     <Spacer />
     <Score snap={snap} small />
     <Spacer />
     <Text font={11} fontWeight="medium" foregroundStyle={gap ? C.warn : C.accent} lineLimit={1} minScaleFactor={0.75}>
       {gap ? `${t("left",snap.reqs.length - metCount(snap.reqs))} · ${metric(gap.name,true)}` : t("done")}
     </Text>
-    <Text font={10} fontDesign="rounded" lineLimit={1} foregroundStyle={C.faint}>{gap ? values(gap) : fmtAgo(snap.fetchedAt)}</Text>
+    {gap ? <Text font={10} fontDesign="rounded" lineLimit={1} foregroundStyle={C.faint}>{values(gap)}</Text> : null}
+    <Text font={10} lineLimit={1} minScaleFactor={0.7} foregroundStyle={status.warn ? C.warn : C.faint}>{status.label}</Text>
   </VStack>
 }
 
@@ -42,13 +51,14 @@ function Grid({ rows, width, gap, compact }: { rows: Requirement[]; width: numbe
   </VStack>
 }
 
-function Board({ snap, width, height, large }: { snap: Snapshot; width: number; height: number; large: boolean }) {
+function Board({ snap, width, height, large, badgeStyle }: { snap: Snapshot; width: number; height: number; large: boolean; badgeStyle: number }) {
   const prefs = loadPrefs()
+  const status = stamp(snap)
   const rows = large ? snap.reqs : focusRows(snap.reqs, prefs.mediumMetrics)
   const dense = !large && (rows.length > 2 || height < 153)
   const history = large && prefs.showTrend ? loadHistory(SITE.id).slice(-7) : []
   return <VStack alignment="leading" spacing={2} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-    <Masthead snap={snap} />
+    <Masthead snap={snap} badgeStyle={badgeStyle} note={large ? undefined : status.label} warning={!!status.warn} />
     <Spacer minLength={0} />
     <Score snap={snap} dense={dense} />
     <Spacer minLength={0} />
@@ -60,13 +70,16 @@ function Board({ snap, width, height, large }: { snap: Snapshot; width: number; 
         {history.length > 1 ? history.map(p => <HStack frame={{ width: 6, height: 3 + 12*p.pct }} background={C.accent} cornerRadius={2} />) : null}
       </HStack>
       <Spacer />
-      <Text font={10} foregroundStyle={C.faint}>{fmtAgo(snap.fetchedAt)}</Text>
+      <Text font={10} foregroundStyle={status.warn ? C.warn : C.faint}>{status.label}</Text>
     </HStack> : null}
   </VStack>
 }
 
 function Root() {
   const snap = loadSnapshot(SITE.id)
+  const prefs = loadPrefs()
+  const badgeStyle = prefs.badgeStyle || 0
+  const route = Script.createRunURLScheme(Script.name || "LDStatus", {page:"sync"})
   const family = Widget.family
   const small = family === "systemSmall"
   const large = family === "systemLarge" || family === "systemExtraLarge"
@@ -74,19 +87,19 @@ function Root() {
   const side = small ? 13 : 16
   const width = (Widget.displaySize?.width || (small ? 158 : 338)) - side * 2
   if (family === "accessoryCircular" || family === "accessoryRectangular") {
-    return <VStack alignment="center" spacing={1}>
+    return <VStack widgetURL={route} alignment="center" spacing={1}>
       <Text font={12} fontWeight="bold">{snap ? `TL${snap.level >= 0 ? snap.level : "—"}` : "LD"}</Text>
       <Text font={11}>{snap ? `${metCount(snap.reqs)}/${snap.reqs.length}` : t("pending")}</Text>
       {family === "accessoryRectangular" && snap ? <Text lineLimit={1} font={10}>{gaps(snap.reqs,2).map(r => metric(r.name,true)).join(" · ") || t("done")}</Text> : null}
     </VStack>
   }
-  return <VStack spacing={6} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
-    padding={{ horizontal: side, vertical: large ? 15 : height < 153 ? 9 : 12 }} widgetBackground={C.paper}>
+  return <VStack widgetURL={route} spacing={6} frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
+    padding={{ horizontal: side, vertical: large ? 15 : height < 153 ? 7 : 11 }} widgetBackground={C.paper}>
     {!snap ? <VStack spacing={8} alignment="center">
       <Brand />
       <Text font={14} foregroundStyle={C.text} fontWeight="semibold">{t("empty")}</Text>
       <Text font={11} foregroundStyle={C.muted} multilineTextAlignment="center">{t("open")}</Text>
-    </VStack> : small ? <Small snap={snap} /> : <Board snap={snap} width={width} height={height} large={large} />}
+    </VStack> : small ? <Small snap={snap} badgeStyle={badgeStyle} /> : <Board snap={snap} width={width} height={height} large={large} badgeStyle={badgeStyle} />}
   </VStack>
 }
 

@@ -10,7 +10,7 @@
 
 ## <img src="docs/icons/ldstatus.svg" width="24" height="24" alt=""> LDStatus
 
-查看 Linux.do 信任等级和升级进度。中号默认只显示未完成项，也可在 Scripting 中自选 1–6 项。
+查看 Linux.do 信任等级和升级进度，六款等级徽章可选。中号默认只显示未完成项，也可在 Scripting 中自选 1–6 项。
 
 **[一键导入][ld-import]**　[真机预览][ld-site]　[下载 ZIP][ld-zip]　[源码](widgets/LDStatus/)
 
@@ -22,7 +22,7 @@
 1. 在 iPhone 上安装 **Scripting**（不是 Scriptable），点上方「一键导入」。
 2. 在 Scripting 中运行一次脚本：
    - **Discord Prism**：按提示创建 Discord 应用，填写 Application ID 并授权。
-   - **LDStatus**：登录 Linux.do，等升级指标出现后关闭登录窗口。以后打开脚本点「仅刷新数据」即可更新。
+   - **LDStatus**：登录 Linux.do，等升级指标出现后关闭登录窗口。之后点组件进入同步页，默认打开时刷新，前台每 20 分钟刷新一次。
 3. 长按主屏幕空白处，添加 Scripting 小组件。长按组件，选「编辑小组件」，指定刚导入的脚本。
 
 </details>

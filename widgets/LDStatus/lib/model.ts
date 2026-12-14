@@ -42,11 +42,14 @@ export type HistoryPoint = {
 export type Prefs = {
   mediumMetrics: string[]
   showTrend: boolean
+  badgeStyle?: number
+  autoRefresh: boolean
+  notify: boolean
 }
 
 export const DEFAULT_PREFS: Prefs = {
   mediumMetrics: [],
-  showTrend: true,
+  showTrend: true, badgeStyle: 0, autoRefresh: true, notify: true,
 }
 
 export function ratioOf(r: Requirement): number {
@@ -73,6 +76,15 @@ export function focusRows(reqs: Requirement[], selected: string[]): Requirement[
   if (pinned.length) return pinned.filter((r, i) => pinned.indexOf(r) === i).slice(0, 6)
   const pending = gaps(reqs, 2)
   return pending.length ? pending : reqs.slice(0, 2)
+}
+
+export function timestamp(ts: number, compact = false) {
+  const d = new Date(ts), now = new Date()
+  const pad = (n: number) => String(n).padStart(2,"0")
+  if (!ts || !Number.isFinite(d.getTime())) return "—"
+  const date = `${pad(d.getMonth()+1)}/${pad(d.getDate())}`
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return compact ? (d.toDateString() === now.toDateString() ? time : date) : `${d.getFullYear()}/${date} ${time}`
 }
 
 export function fmtAgo(ts: number): string {
