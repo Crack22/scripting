@@ -1,4 +1,4 @@
-# GitHub Pulse · 0.1.8
+# GitHub Pulse · 0.2.4
 
 把 GitHub 的「今日提交 / 连续天数 / 一年热力图 / Star 数」放到锁屏和主屏的小组件里。
 

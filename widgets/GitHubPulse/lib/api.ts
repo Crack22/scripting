@@ -113,6 +113,7 @@ export async function viaGraphQL(login: string, token: string): Promise<Snapshot
     login: String(u.login || login),
     name: String(u.name || ""),
     bio: String(u.bio || ""),
+    avatarUrl: String(u.avatarUrl || ""),
     followers: Number(u.followers?.totalCount) || 0,
     following: Number(u.following?.totalCount) || 0,
     repos: Number(u.repositories?.totalCount) || 0,
@@ -153,6 +154,7 @@ export async function viaRest(login: string, token?: string): Promise<Partial<Sn
     login: String(j.login || login),
     name: String(j.name || ""),
     bio: String(j.bio || ""),
+    avatarUrl: String(j.avatar_url || ""),
     followers: Number(j.followers) || 0,
     following: Number(j.following) || 0,
     repos: Number(j.public_repos) || 0,
@@ -255,6 +257,53 @@ function mergeDays(a: Day[], b: Day[]): Day[] {
   return [...map.values()].sort((x, y) => x.d < y.d ? -1 : 1)
 }
 
+
+// ---------- Scripting 内置 GitHub（Scripting 设置里已授权时无需手填令牌） ----------
+declare const GitHub: any
+
+export function scriptingGitHubAvailable(): boolean {
+  try {
+    return !!(typeof GitHub !== "undefined" && GitHub && typeof GitHub.isAvailable === "function" && GitHub.isAvailable())
+  } catch (e) {
+    return false
+  }
+}
+
+export type Viewer = {
+  login: string; name: string; bio: string; avatarUrl: string
+  followers: number; following: number; repos: number; created: string
+}
+
+/** 读当前登录的 GitHub 账号（首次会弹一次授权）。 */
+export async function scriptingViewer(): Promise<Viewer> {
+  if (typeof GitHub === "undefined" || !GitHub) throw new GHError("auth")
+  try { await GitHub.requestPermissions(["read_profile"]) } catch (e) { /* 已授权时会直接通过 */ }
+  const u = await GitHub.getViewer()
+  return {
+    login: String(u.login || ""),
+    name: String(u.name || ""),
+    bio: String(u.bio || ""),
+    avatarUrl: String(u.avatar_url || ""),
+    followers: Number(u.followers) || 0,
+    following: Number(u.following) || 0,
+    repos: Number(u.public_repos) || 0,
+    created: String(u.created_at || ""),
+  }
+}
+
+/** 当前登录账号的仓库（按最近推送排序）。 */
+export async function scriptingRepos(): Promise<{ repos: Repo[]; stars: number; capped: boolean }> {
+  try { await GitHub.requestPermissions(["read_repos"]) } catch (e) { /* 同上 */ }
+  const list: any[] = (await GitHub.listRepos({ sort: "updated", perPage: 100 })) || []
+  const repos: Repo[] = list.slice(0, 6).map((r: any) => ({
+    name: String(r.name || ""),
+    stars: Number(r.stargazers_count) || 0,
+    lang: String(r.language || ""),
+  }))
+  const stars = list.reduce((s: number, r: any) => s + (Number(r.stargazers_count) || 0), 0)
+  return { repos, stars, capped: (Number(list.length) || 0) >= 100 }
+}
+
 export async function fetchSnapshot(login: string, token: string, pref: SourcePref = "auto"): Promise<{ snap: Snapshot; notes: FailCode[] }> {
   const user = login.trim().replace(/^@/, "")
   if (!user) throw new GHError("notfound")
@@ -269,6 +318,50 @@ export async function fetchSnapshot(login: string, token: string, pref: SourcePr
       notes.push(code)
       if (code === "notfound") throw e
       // token 失效时继续走公开数据，界面会提示。
+    }
+  }
+
+  // Scripting 设置里已授权 GitHub → 不需要手填令牌，也不需要手填用户名
+  if (pref !== "third" && scriptingGitHubAvailable()) {
+    try {
+      const viewer = await scriptingViewer()
+      const who = user || viewer.login
+      if (who && viewer.login && who.toLowerCase() === viewer.login.toLowerCase()) {
+        // 贡献日历 REST 不提供：仍走公开 JSON，失败再退官方贡献页
+        let days: Day[] = []
+        for (const kind of ["third", "official"] as SourcePref[]) {
+          try {
+            days = kind === "official" ? await viaHtml(who) : await viaThird(who)
+            break
+          } catch (e) { notes.push(e instanceof GHError ? e.code : "http") }
+        }
+        if (!days.length) throw new GHError(notes.find(c => c === "notfound") || "nodata")
+        const stats = computeStats(days, dayKey())
+        const rr = await scriptingRepos().catch(() => ({ repos: [], stars: 0, capped: false }))
+        return {
+          snap: {
+            v: 1,
+            login: viewer.login,
+            name: viewer.name,
+            bio: viewer.bio,
+            avatarUrl: viewer.avatarUrl,
+            followers: viewer.followers,
+            following: viewer.following,
+            repos: viewer.repos,
+            stars: rr.stars,
+            capped: rr.capped,
+            created: viewer.created,
+            days,
+            ...stats,
+            recent: rr.repos,
+            fetchedAt: Date.now(),
+            source: "scripting",
+          },
+          notes: [],
+        }
+      }
+    } catch (e) {
+      notes.push(e instanceof GHError ? e.code : "http")
     }
   }
 

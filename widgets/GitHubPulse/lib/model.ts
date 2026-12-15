@@ -1,12 +1,15 @@
 export type Day = { d: string; n: number; lv: number }
 export type Repo = { name: string; stars: number; lang: string }
-export type Source = "graphql" | "official" | "third"
+export type Source = "graphql" | "official" | "third" | "scripting"
 
 export type Snapshot = {
   v: 1
   login: string
   name: string
   bio: string
+  /** 头像：avatarUrl 是远程地址，avatar 是同步时落盘的本地路径（组件里用本地路径，快且稳） */
+  avatarUrl?: string
+  avatar?: string
   followers: number
   following: number
   repos: number
@@ -30,6 +33,10 @@ export type Prefs = {
   accent: number
   showRepos: boolean
   autoRefresh: boolean
+  /** 中号样式：full 四列统计 + 整年热力图；compact 精简版 */
+  mediumStyle: "full" | "compact"
+  /** 左上角显示 GitHub 头像还是默认图标 */
+  avatarMode: "github" | "icon"
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -37,6 +44,8 @@ export const DEFAULT_PREFS: Prefs = {
   accent: 0,
   showRepos: true,
   autoRefresh: true,
+  mediumStyle: "full",
+  avatarMode: "github",
 }
 
 export function fmtNum(n: number): string {

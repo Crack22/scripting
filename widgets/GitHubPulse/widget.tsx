@@ -2,7 +2,7 @@ import { languageChoice, t } from "./lib/i18n"
 import { HStack, Image, Script, Spacer, Text, VStack, Widget } from "scripting"
 import { fmtNum } from "./lib/model"
 import type { Snapshot } from "./lib/model"
-import { applyAccent, Brand, C, Card, Heat, Hero, Identity, Legend, RepoRow, StatRow, Streak } from "./lib/ui"
+import { applyAccent, applyAvatarMode, Avatar, Brand, C, Card, Heat, Identity, Legend, RepoRow, StatRow, Streak } from "./lib/ui"
 import { loadPrefs, loadSnapshot, loadToken } from "./lib/store"
 
 function clock(ts: number): string {
@@ -27,14 +27,12 @@ function sourceText(snap: Snapshot): string {
   return t("publicOnly")
 }
 
-/** 顶栏：身份靠左、连击靠右。行尾 Spacer 吃掉余量，整行就不会被布局居中。 */
-function TopBar({ login, streak, small = false }: { login: string; streak: number; small?: boolean }) {
-  // 一行只留一个弹性 Spacer：它吃掉全部余量，右侧的连击徽标才会被顶到右边缘。
-  // （行尾再加一个 Spacer 会与它平分余量，把徽标推到中间——这就是之前“偏了”的原因。）
+/** 顶栏：身份靠左、连击靠右。行尾只留一个弹性 Spacer，右侧徽标才会贴到右边缘。 */
+function TopBar({ snap, small = false }: { snap: Snapshot; small?: boolean }) {
   return <HStack spacing={5} alignment="center" frame={{ maxWidth: "infinity" }}>
-    <Identity login={login} small={small} />
+    <Identity snap={snap} small={small} />
     <Spacer />
-    <Streak n={streak} small={small} />
+    <Streak n={snap.streak} small={small} />
   </HStack>
 }
 
@@ -44,7 +42,7 @@ function TopBar({ login, streak, small = false }: { login: string; streak: numbe
 function Headline({ snap }: { snap: Snapshot }) {
   const name = (snap.name || "").trim()
   return <HStack spacing={6} alignment="center" frame={{ maxWidth: "infinity" }}>
-    <Brand />
+    <Avatar snap={snap} size={22} />
     <VStack spacing={0.5} alignment="leading">
       <Text font={13} fontWeight="semibold" lineLimit={1} minScaleFactor={0.82} foregroundStyle={C.text}>
         {name || `@${snap.login}`}
@@ -57,21 +55,50 @@ function Headline({ snap }: { snap: Snapshot }) {
 }
 
 function Small({ snap, width }: { snap: Snapshot; width: number }) {
-  const cols = Math.max(14, Math.min(28, colsFor(width, 3.6, 1.2)))
-  return <VStack spacing={7} alignment="leading" frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-    <TopBar login={snap.login} streak={snap.streak} small />
-    <Hero n={snap.today} small width={width} />
-    <Heat days={snap.days} cols={cols} width={width} gap={1.2} radius={1.2} mode="plain" />
-    <HStack spacing={4} alignment="center" frame={{ maxWidth: "infinity" }}>
-      <Text font={8.5} lineLimit={1} minScaleFactor={0.75} foregroundStyle={C.faint}>{`${fmtNum(snap.total)} · ${t("lastYear")}`}</Text>
+  // 精简版：头像 + 名字 + 一年贡献，下面一整块圆角热力图，不再堆统计数字
+  const cols = 10
+  const cell = Math.floor(((width - 1.6 * (cols - 1)) / cols) * 10) / 10
+  return <VStack spacing={9} alignment="leading" frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+    <HStack spacing={6} alignment="center" frame={{ maxWidth: "infinity" }}>
+      <Avatar snap={snap} size={18} />
+      <Text font={11.5} fontWeight="semibold" lineLimit={1} minScaleFactor={0.7} foregroundStyle={C.text}>
+        {snap.name || snap.login}
+      </Text>
+      <Text font={8.5} lineLimit={1} minScaleFactor={0.7} foregroundStyle={C.muted}>
+        {`${fmtNum(snap.total)} ${t("contribShort")}`}
+      </Text>
+      <Spacer />
+      <Streak n={snap.streak} small />
     </HStack>
+    <Heat days={snap.days} cols={cols} width={width} gap={1.6} radius={cell * 0.22} mode="plain" />
   </VStack>
 }
 
-function Medium({ snap, width }: { snap: Snapshot; width: number }) {
+function Medium({ snap, width, style }: { snap: Snapshot; width: number; style: "full" | "compact" }) {
+  if (style === "compact") {
+    // 中号只有 170pt 高：7 行热力图想「大格」就必须少列，32 周刚好铺满
+    const cols = Math.max(20, Math.floor((width + 1.6) / (8.8 + 1.6)))
+    return <VStack spacing={9} alignment="leading" frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
+      <TopBar snap={snap} />
+      <HStack spacing={0} alignment="center" frame={{ maxWidth: "infinity" }}>
+        <Text font={12} fontWeight="semibold" foregroundStyle={C.accent}>{`${snap.today}`}</Text>
+        <Text font={9.5} foregroundStyle={C.faint}>{` ${t("today")}`}</Text>
+        <Text font={11} foregroundStyle={C.muted}>{`　·　${fmtNum(snap.total)} ${t("contribShort")}　·　${snap.best} ${t("best")}`}</Text>
+        <Spacer />
+      </HStack>
+      <HStack spacing={0} alignment="top" frame={{ maxWidth: "infinity" }}>
+        <Heat days={snap.days} cols={cols} width={width} gap={1.5} radius={1.8} mode="weekday" />
+      </HStack>
+      <HStack spacing={6} alignment="center" frame={{ maxWidth: "infinity" }}>
+        <Legend />
+        <Spacer />
+        <Text font={9} lineLimit={1} foregroundStyle={C.faint}>{clock(snap.fetchedAt) ? `↻ ${clock(snap.fetchedAt)}` : ""}</Text>
+      </HStack>
+    </VStack>
+  }
   const cols = Math.max(18, Math.min(53, colsFor(width - 16, 3.6, 1.3)))
   return <VStack spacing={7} alignment="leading" frame={{ maxWidth: "infinity", maxHeight: "infinity" }}>
-    <TopBar login={snap.login} streak={snap.streak} />
+    <TopBar snap={snap} />
     <StatRow snap={snap} width={width} />
     <VStack spacing={0} alignment="leading" frame={{ maxWidth: "infinity" }}>
       <Heat days={snap.days} cols={cols} width={width} gap={1.3} radius={1.2} mode="weekday" />
@@ -141,6 +168,7 @@ function Root() {
   const snap = loadSnapshot()
   const prefs = loadPrefs()
   applyAccent(prefs.accent)
+  applyAvatarMode(prefs.avatarMode)
   const family = Widget.family
   const route = Script.createRunURLScheme(Script.name || "GitHub Pulse", { page: "sync" })
 
@@ -158,7 +186,7 @@ function Root() {
     {!snap ? <Empty /> : small
       ? <Small snap={snap} width={width} />
       : large ? <Large snap={snap} width={width} showRepos={prefs.showRepos} />
-        : <Medium snap={snap} width={width} />}
+        : <Medium snap={snap} width={width} style={prefs.mediumStyle === "compact" ? "compact" : "full"} />}
   </VStack>
 }
 

@@ -2,14 +2,14 @@ import {
   Button, HStack, Image, List, Navigation, NavigationStack, Script, SecureField, Section,
   Spacer, Text, TextField, Toggle, VStack, Widget, useEffect, useRef, useState,
 } from "scripting"
-import { GHError, checkToken, fetchSnapshot } from "./lib/api"
+import { GHError, checkToken, fetchSnapshot, scriptingGitHubAvailable } from "./lib/api"
 import type { FailCode } from "./lib/api"
 import { fmtNum, yearsSince } from "./lib/model"
 import type { Prefs, Snapshot } from "./lib/model"
 import { languageChoice, languageOptions, setLanguage, t } from "./lib/i18n"
 import type { Key } from "./lib/i18n"
 import {
-  accentNames, applyAccent, Brand, C, Heat, Legend, rampOf, StatRow, Streak,
+  accentNames, applyAccent, applyAvatarMode, Brand, C, Heat, Legend, rampOf, StatRow, Streak,
 } from "./lib/ui"
 
 // Dialog 在 Scripting 里是全局对象，不要从 "scripting" 模块 import。
@@ -26,6 +26,26 @@ const FAIL_KEY: Record<string, Key> = {
   network: "network",
   nodata: "nodata",
   http: "httpError",
+}
+
+/** 把头像下载到本机，组件里直接读文件（比每次联网取快且稳）。 */
+async function cacheAvatar(url: string, login: string): Promise<string> {
+  try {
+    if (!url || !login) return ""
+    if (typeof FileManager === "undefined" || typeof fetch !== "function") return ""
+    const res: any = await fetch(url)
+    if (!res || res.ok === false) return ""
+    const bytes = typeof res.bytes === "function" ? await res.bytes() : new Uint8Array(await res.arrayBuffer())
+    // 必须写到 App Group：主应用 Documents 对小组件扩展不可见，写在那里桌面就「不显示头像」
+    const dir = (typeof FileManager.appGroupDocumentsDirectory === "string" && FileManager.appGroupDocumentsDirectory)
+      || FileManager.documentsDirectory
+    const name = `gh-avatar-${login.toLowerCase()}.png`
+    await FileManager.writeAsBytes(`${dir}/${name}`, bytes)
+    // 只存文件名：主应用和扩展看到的绝对路径可能不同，读的时候再拼目录
+    return name
+  } catch (e) {
+    return ""
+  }
 }
 
 function failText(e: unknown): string {
@@ -114,11 +134,13 @@ function GitHubPulse() {
     setPrefs(next)
     savePrefs(next)
     applyAccent(next.accent)
+    applyAvatarMode(next.avatarMode)
   }
 
   async function runSync(user: string, silent = false) {
     const name = user.trim().replace(/^@/, "")
-    if (!name) {
+    // 没填用户名时：如果 Scripting 里已经授权 GitHub，就直接用当前登录账号
+    if (!name && !scriptingGitHubAvailable()) {
       if (!silent) await Dialog.alert({ title: t("emptyTitle"), message: t("emptyBody") })
       return
     }
@@ -127,11 +149,13 @@ function GitHubPulse() {
     try {
       const active = loadToken()
       const { snap: fresh, notes } = await fetchSnapshot(name, active, "auto")
+      fresh.avatar = await cacheAvatar(fresh.avatarUrl || "", fresh.login)
       saveSnapshot(fresh)
       setSnap(fresh)
-      const next = { ...prefs, login: name }
+      const used = name || fresh.login
+      const next = { ...prefs, login: used }
       persist(next)
-      setLogin(name)
+      setLogin(used)
       const done = { at: Date.now(), ok: true, code: "ok", notes, token: !!active }
       saveCheck(done)
       setCheck(done)
@@ -155,6 +179,7 @@ function GitHubPulse() {
     const current = loadSnapshot()
     const age = current ? Date.now() - current.fetchedAt : Infinity
     if (prefs.login && prefs.autoRefresh !== false && age > 20 * 60 * 1000) runSync(prefs.login, true)
+    else if (!prefs.login && scriptingGitHubAvailable()) runSync("", true)
     const saved = loadToken()
     if (saved) checkToken(saved).then(setQuota).catch(() => setQuota(null))
   }, [])
@@ -316,6 +341,10 @@ function GitHubPulse() {
           })}
           <Toggle title={t("showRepos")} value={prefs.showRepos !== false} onChanged={(v: boolean) => persist({ ...prefs, showRepos: v })} />
           <Text font={11} foregroundStyle={C.faint}>{t("showReposHelp")}</Text>
+          <Toggle title={t("useAvatar")} value={prefs.avatarMode !== "icon"} onChanged={(v: boolean) => persist({ ...prefs, avatarMode: v ? "github" : "icon" })} />
+          <Text font={11} foregroundStyle={C.faint}>{t("useAvatarHelp")}</Text>
+          <Toggle title={t("mediumCompact")} value={prefs.mediumStyle === "compact"} onChanged={(v: boolean) => persist({ ...prefs, mediumStyle: v ? "compact" : "full" })} />
+          <Text font={11} foregroundStyle={C.faint}>{t("mediumCompactHelp")}</Text>
           <Button action={chooseLanguage} disabled={busy}>
             <HStack spacing={8} frame={{ maxWidth: "infinity" }}>
               <Image systemName="globe" foregroundStyle={C.accent} />

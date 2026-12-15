@@ -151,36 +151,65 @@ export function LangDot({ name, small = false }: { name: string; small?: boolean
   </HStack>
 }
 
-/** 品牌标记：强调色底的圆角方块 + 组件图标，只作为一个小色块出现。 */
-export function Brand({ small = false }: { small?: boolean }) {
-  const s = small ? 16 : 19
-  return <HStack
-    alignment="center"
-    frame={{ width: s, height: s }}
-    background={C.tint}
-    cornerRadius={small ? 4.5 : 5.5}
-  >
-    <Image
-      systemName="chart.line.uptrend.xyaxis"
-      resizable
-      scaleToFit
-      frame={{ width: small ? 9.5 : 11, height: small ? 9.5 : 11 }}
-      foregroundStyle={C.accent}
-    />
-  </HStack>
+// 头像来源：github = 用同步时落盘的头像；icon = 用默认图标。组件只渲染一次，用模块变量传递即可。
+let AVATAR_MODE: "github" | "icon" = "github"
+export function applyAvatarMode(mode: string) {
+  AVATAR_MODE = mode === "icon" ? "icon" : "github"
 }
 
-/** 一行身份：品牌方块 + @登录名。所有行的左边缘都与它对齐。 */
-export function Identity({ login, small = false, size }: { login: string; small?: boolean; size?: number }) {
-  return <HStack spacing={small ? 4 : 5} alignment="center">
-    <Brand small={small} />
+/** 头像：圆形。优先用同步时落盘的 GitHub 头像，没有或用户选了图标就退回图标（不铺底色）。 */
+declare const FileManager: any
+
+/** 头像文件放在 App Group 目录里：主应用写、小组件读，两边才看得见。 */
+function avatarDir(): string {
+  try {
+    if (typeof FileManager === "undefined" || !FileManager) return ""
+    return (typeof FileManager.appGroupDocumentsDirectory === "string" && FileManager.appGroupDocumentsDirectory)
+      || FileManager.documentsDirectory || ""
+  } catch (e) {
+    return ""
+  }
+}
+
+export function Avatar({ snap, size = 19 }: { snap: { avatar?: string; avatarUrl?: string; login: string }; size?: number }) {
+  if (AVATAR_MODE === "github") {
+    const round = { type: "rect", cornerRadius: size / 2 } as any
+    // 本机文件最稳；万一没下到，用远程地址让系统缓存兜一次
+    if (snap.avatar) {
+      const dir = avatarDir()
+      const file = snap.avatar.startsWith("/") || !dir ? snap.avatar : `${dir}/${snap.avatar}`
+      return <Image filePath={file} resizable scaleToFit frame={{ width: size, height: size }} clipShape={round} />
+    }
+    if (snap.avatarUrl) {
+      return <Image imageUrl={snap.avatarUrl} resizable scaleToFit frame={{ width: size, height: size }} clipShape={round} />
+    }
+  }
+  return <Image
+    systemName="chart.line.uptrend.xyaxis"
+    resizable
+    scaleToFit
+    frame={{ width: size * 0.92, height: size * 0.92 }}
+    foregroundStyle={C.accent}
+  />
+}
+
+/** 品牌标记（无头像时用）：只有图标，没有背景色块。 */
+export function Brand({ small = false }: { small?: boolean }) {
+  const s = small ? 17 : 20
+  return <Avatar snap={{ login: "" }} size={s} />
+}
+
+/** 一行身份：头像 + @登录名。所有行的左边缘都与它对齐。 */
+export function Identity({ snap, small = false }: { snap: { avatar?: string; login: string }; small?: boolean }) {
+  return <HStack spacing={small ? 5 : 6} alignment="center">
+    <Avatar snap={snap} size={small ? 16 : 19} />
     <Text
-      font={size ?? (small ? 11 : 12.5)}
+      font={small ? 11 : 12.5}
       fontWeight="semibold"
       lineLimit={1}
       minScaleFactor={0.72}
       foregroundStyle={C.text}
-    >{`@${login}`}</Text>
+    >{`@${snap.login}`}</Text>
   </HStack>
 }
 

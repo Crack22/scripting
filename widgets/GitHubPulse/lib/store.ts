@@ -41,6 +41,8 @@ export function loadPrefs(): Prefs {
     accent: Number.isInteger(p.accent) && Number(p.accent) >= 0 && Number(p.accent) <= 2 ? Number(p.accent) : 0,
     showRepos: p.showRepos !== false,
     autoRefresh: p.autoRefresh !== false,
+    mediumStyle: p.mediumStyle === "compact" ? "compact" : "full",
+    avatarMode: p.avatarMode === "icon" ? "icon" : "github",
   }
 }
 
