@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e12">
+<title>Steam Pulse · 把 Steam 放在主屏幕</title>
+<meta name="description" content="近两周游戏时长、最近在玩、愿望单打折提醒，一张 Scripting 小组件看完。深浅双主题，支持小／中／大三种尺寸，无 Web API key 也能用。">
+<link rel="canonical" href="https://crack22.github.io/scripting/steam-pulse/">
+<meta property="og:type" content="website"><meta property="og:title" content="Steam Pulse · 把 Steam 放在主屏幕">
+<meta property="og:url" content="https://crack22.github.io/scripting/steam-pulse/"><meta property="og:description" content="最近在玩、两周时长、愿望单打折提醒。三种尺寸，深浅自适应，key 可选。">
+<meta property="og:image" content="https://crack22.github.io/scripting/steam-pulse/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<style>
+:root{color-scheme:dark;--acc:#66c0f4;--green:#bee45c;--line:#ffffff16;--muted:#a3aab5}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse 80% 490px at 22% -120px,#12324688,transparent),#0b0e12;font:16px/1.75 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;color:#f3f5fa}main{width:min(1056px,89%);margin:auto}a{color:inherit;text-decoration:none}a:hover,button:hover{color:var(--acc)}h1,h2,h3,p,figure{margin:0}p{color:var(--muted)}.intro{display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:center;padding:100px 0 80px}.kicker{display:flex;align-items:center;gap:12px;color:#9aa7b3;font-size:11px;font-weight:550;letter-spacing:.17em}.mark{display:inline-flex;align-items:end;gap:3px;height:19px}.mark i{width:5px;height:44%;border-radius:1px;background:var(--acc)}.mark i:nth-child(2){height:100%;background:var(--green)}.mark i:nth-child(3){height:66%}h1{font-size:clamp(34px,4vw,47px);line-height:1.23;letter-spacing:-.04em;margin:26px 0 20px}h1 span,footer b{color:var(--acc)}.intro p{max-width:30em}.intro strong{color:#dde8ec;font-weight:500}.links{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:32px}.cta{display:inline-block;color:#0b1620;background:var(--acc);border:1px solid #66c0f4;padding:12px 19px;border-radius:13px;font-size:16px;font-weight:650}.cta:hover{background:#8ed0fa;color:#0b1620}.minor,small,figcaption{color:#939aaa;font-size:13px}small{display:block;margin-top:14px;font-size:12px}button{background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:0}.tabs{display:flex;gap:3px;border:1px solid var(--line);border-radius:12px;padding:3px;background:#12161d;width:fit-content;margin:0 auto 20px}.tabs button{color:var(--muted);font-size:14px;border-radius:9px;padding:6px 17px;min-height:40px}.tabs [aria-pressed=true]{background:#16303f;color:var(--acc);font-weight:600}.shot{display:block;margin:auto;width:100%;max-width:475px}.shot img{display:block;width:100%;border-radius:22%;box-shadow:0 17px 46px #0006;outline:1px solid var(--line)}.shot[data-size=small]{width:48%}.shot[data-size=large]{width:82%}.shot[data-size=medium] img{border-radius:10.6%/22.5%}figcaption{text-align:center;margin-top:17px;font-size:12px}.block,footer{border-top:1px solid var(--line);padding:54px 0}h2{font-size:23px;letter-spacing:-.025em;margin-bottom:24px}h3{font-weight:600;font-size:17px;margin-bottom:8px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}article{padding:23px;border-radius:17px;background:#12161d;border:1px solid var(--line)}article p,li{font-size:15px}ol{list-style:none;padding:0;margin:0;counter-reset:step}li{display:flex;gap:15px;align-items:baseline;margin-bottom:15px;color:#b7bdca}li:before{counter-increment:step;content:'0' counter(step);color:var(--acc);font:13px ui-monospace,monospace}footer{padding-bottom:72px}footer p{font-size:13px}footer h2{font-weight:500}footer b{font-weight:500}footer a{color:#bbc3d0}dialog{padding:0;border:none;background:transparent;width:min(92vw,850px);max-height:86dvh;overscroll-behavior:contain}dialog::backdrop{background:#030408ed}dialog img{display:block;width:100%;border-radius:18px}dialog button{position:fixed;top:15px;right:15px;border-radius:50%;background:#2b3038;width:40px;height:40px;font-size:24px;z-index:1}
+@media(max-width:850px){main{width:min(89%,570px)}.intro{display:block;padding:46px 0 52px}figure{margin-top:44px}.grid{grid-template-columns:1fr}article{padding:19px}.block,footer{padding:41px 0}.tabs button{padding:6px 15px}.intro p{font-size:15px}.links{gap:18px}h1{font-size:clamp(28px,8.2vw,40px);margin:18px 0 15px}h2{font-size:21px}}@media(max-width:355px){.tabs button{padding:6px 10px}.links{gap:10px}.cta{padding:11px 13px}}
+#changes{background:linear-gradient(to bottom,#12222c66,transparent)}#changes h2 span{font:600 13px ui-monospace,monospace;color:var(--acc);margin-right:12px;vertical-align:middle}.news{display:grid;grid-template-columns:1fr 1fr;gap:6%}.news h3{margin:16px 0 3px}.news h3:first-child{margin-top:0}.news p{font-size:15px}
+@media(max-width:850px){.news{display:block}.news>div+div{margin-top:16px}.intro{padding:33px 0 36px}figure{margin-top:32px}.block{padding:32px 0}.intro .links{margin-top:22px}h2{margin-bottom:18px}}
+</style></head>
+<body><main><section class="intro"><div><div class="kicker"><span class="mark"><i></i><i></i><i></i></span>STEAM PULSE · SCRIPTING WIDGET</div>
+<h1>最近在玩什么，<br><span>抬眼就知道。</span></h1>
+<p>近两周总时长、<strong>每款游戏的两周时长</strong>、愿望单里正在打折的那几款——一张主屏幕组件看完。只读 Steam 公开数据，<strong>不填 Web API key 也能用</strong>。</p>
+<div class="links"><a class="cta" href="https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FSteamPulse-latest.zip%22%5D">导入 Steam Pulse →</a><a class="minor" href="https://github.com/Crack22/scripting/tree/main/widgets/SteamPulse">查看源码与说明 ↗</a></div>
+<small>小／中／大三种尺寸　·　浅色与深色双主题　·　key 可选</small></div>
+<figure><div class="tabs" role="group" aria-label="组件截图"><button data-id="small" aria-pressed="false">小号</button><button data-id="medium" aria-pressed="true">中号</button><button data-id="large" aria-pressed="false">大号</button></div>
+<button class="shot" data-size="medium" aria-label="放大截图"><img src="medium.jpg" alt="中号组件示意：最近在玩与愿望单打折"></button>
+<figcaption aria-live="polite">中号 · 左边最近在玩，右边愿望单打折　/　效果示意 · 示例数据，点击放大</figcaption></figure></section>
+<section class="block" id="changes"><h2><span>v0.1.5</span>更新日志</h2><div class="news">
+<div>
+<h3>浅色主题真的会变白</h3><p>「跟随系统」改成直接把 <code>{light, dark}</code> 动态色交给系统，不再靠猜——在 Scripting 预览里切主题也会立刻生效。也可以手动钉死浅色或深色。</p>
+<h3>只要最近在玩？关掉愿望单</h3><p>设置里关掉「显示愿望单打折」，组件就只剩游戏：小号 2 款、中号 3 款、大号 7 款，不显示任何价格。</p>
+<h3>打折提醒</h3><p>同步时发现上次没有的折扣，会发一条本地通知（可关）。价格缓存 6 小时，同一条目不会反复查询商店。</p>
+</div>
+<div>
+<h3>没有 key 也能用</h3><p>公开资料页 + 愿望单接口都不需要 key；只有「每款游戏的两周时长」要 Web API key。key 失效会自动退回公开资料并提示。</p>
+<h3>取 SteamID 不用再找</h3><p>连接页给了三个入口：打开我的主页、从剪贴板粘贴（自动识别链接并同步）、SteamID 查询网站。链接都在应用内打开，不会被甩到别的 App。</p>
+<h3>双主题 · 三种尺寸</h3><p>深色是中性石墨底，浅色是白底深字；小号看时长，中号看玩什么和打折，大号一屏七款游戏。</p>
+</div></div></section>
+<section class="block"><h2>三种尺寸，三种看法</h2><div class="grid">
+<article><h3>小号 · 这段时间玩了多少</h3><p>头像、昵称、在线或「游戏中 · 游戏名」，一个大号的近两周时长，下面两款最近在玩。</p></article>
+<article><h3>中号 · 玩什么 + 打折</h3><p>左边最近在玩（带每款两周时长），右边愿望单打折；关掉愿望单就变成单列三款，干净。</p></article>
+<article><h3>大号 · 一屏七款</h3><p>面板列出七款最近在玩，另一块列出四档愿望单折扣——<code>-90% ¥10.80</code> 这种，扫一眼就知道值不值得买。</p></article></div></section>
+<section class="block" id="install"><h2>添加到 iPhone 主屏幕</h2><ol><li>安装 Scripting，点击「导入 Steam Pulse」，确认导入。</li><li>打开脚本，填 SteamID64、自定义 ID 或主页链接，点「立即同步」。不知道 ID 就点「打开我的主页」登录后复制地址栏里的 <code>/profiles/7656…</code>，或者直接「从剪贴板粘贴」。</li><li>长按主屏幕 → 添加 Scripting 小组件 → 选尺寸 → 把脚本设为 Steam Pulse。</li></ol>
+<p>想显示每款游戏的两周时长，可以在设置或连接页填一个 Web API key（<a href="https://steamcommunity.com/dev/apikey" style="color:var(--acc)">steamcommunity.com/dev/apikey</a>，Domain 随便填）。不填也能看公开资料、愿望单和打折提醒。愿望单需要设为公开；价格与「价格区域」设置有关，默认中国区。</p>
+<div class="links"><a class="cta" href="https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FSteamPulse-latest.zip%22%5D">导入 Steam Pulse →</a><a class="minor" href="https://raw.githubusercontent.com/Crack22/scripting/main/downloads/SteamPulse-latest.zip">直接下载 ZIP ↓</a></div></section>
+<footer><h2>把「最近在玩」，<b>放在抬眼就能看到的地方。</b></h2><p>Steam Pulse 是独立第三方 Scripting 脚本，与 Valve、Steam、Scripting 官方无隶属关系，只读取公开数据。截图为效果示意，使用示例账号与示例数据。</p><small><a href="https://github.com/Crack22/scripting">Crack22 / scripting</a>　·　<a href="https://crack22.github.io/scripting/">Discord Prism ↗</a>　·　<a href="https://crack22.github.io/scripting/ldstatus/">LDStatus ↗</a>　·　<a href="https://crack22.github.io/scripting/github-pulse/">GitHub Pulse ↗</a></small></footer></main>
+<dialog aria-label="截图"><button aria-label="关闭">×</button><img alt=""></dialog>
+<script>
+const shot=document.querySelector('.shot'),img=shot.querySelector('img'),tabs=[...document.querySelectorAll('[data-id]')],dialog=document.querySelector('dialog');
+const captions={small:'小号 · 近两周时长与两款游戏',medium:'中号 · 最近在玩 + 愿望单打折',large:'大号 · 七款游戏与四档折扣'};
+for(const b of tabs)b.onclick=()=>{for(const t of tabs)t.setAttribute('aria-pressed',t===b?'true':'false');const k=b.dataset.id;shot.dataset.size=k;img.src=k+'.jpg';img.alt=captions[k];document.querySelector('figcaption').textContent=captions[k]+'　/　效果示意 · 示例数据，点击放大'};
+shot.onclick=()=>{const zoom=dialog.querySelector('img');zoom.src=img.src;zoom.alt=img.alt;dialog.style.maxWidth=shot.dataset.size==='small'?'430px':'850px';dialog.showModal();dialog.scrollTop=0};dialog.onclick=()=>dialog.close();
+</script></body></html>

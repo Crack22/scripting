@@ -20,6 +20,12 @@
 
 **[一键导入][gp-import]**　[真机预览][gp-site]　[下载 ZIP][gp-zip]　[源码](widgets/GitHubPulse/)
 
+## <img src="docs/icons/steam.svg" width="24" height="24" alt=""> Steam Pulse
+
+把 Steam 的近两周时长、最近在玩和愿望单打折提醒放进主屏幕，深浅双主题，Web API key 可选。
+
+**[一键导入][sp-import]**　[官网][sp-site]　[下载 ZIP][sp-zip]　[源码](widgets/SteamPulse/)
+
 ---
 
 <details>
@@ -30,6 +36,7 @@
    - **Discord Prism**：按提示创建 Discord 应用，填写 Application ID 并授权。
    - **LDStatus**：登录 Linux.do，等升级指标出现后关闭登录窗口。之后点组件进入同步页，默认打开时刷新，前台每 20 分钟刷新一次。
    - **GitHub Pulse**：填 GitHub 用户名并同步一次；想更准确可填只读 Token。之后点组件进入同步页。
+   - **Steam Pulse**：填 SteamID64 / 自定义 ID / 主页链接同步一次；想显示每款游戏的两周时长再填 Web API key（可选）。
 3. 长按主屏幕空白处，添加 Scripting 小组件。长按组件，选「编辑小组件」，指定刚导入的脚本。
 
 </details>
@@ -50,3 +57,6 @@
 [gp-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FGitHubPulse-latest.zip%22%5D
 [gp-site]: https://crack22.github.io/scripting/github-pulse/
 [gp-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/GitHubPulse-latest.zip
+[sp-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FSteamPulse-latest.zip%22%5D
+[sp-site]: https://crack22.github.io/scripting/steam-pulse/
+[sp-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/SteamPulse-latest.zip
