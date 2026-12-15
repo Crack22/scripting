@@ -385,8 +385,10 @@ export function Heat({ days, cols, width, gap = 1.3, radius = 1.3, mode = "plain
     }
   }
 
+  // opaque 默认是 true：组件里会铺一层不透明的黑底，浅色外观下就是一整块黑板。
+  // 必须显式关掉，让格子和标签直接叠在组件背景上。
   return <HStack spacing={0} alignment="top" frame={{ maxWidth: "infinity" }}>
-    <Canvas frame={{ width, height }} draw={draw} />
+    <Canvas frame={{ width, height }} draw={draw} opaque={false} />
   </HStack>
 }
 
