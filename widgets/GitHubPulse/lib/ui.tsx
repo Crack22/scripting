@@ -231,6 +231,9 @@ export function Rule() {
 }
 
 /** 分组面板：用极浅的底色块把一组信息圈在一起，替代原来的一堆分隔线。 */
+// 半透明中性底：深色底上只是轻轻一提，浅色底上是很浅的灰，都不会突然冒出蓝调
+const CARD_FILL = "rgba(139,148,158,0.07)"
+
 export function Card(props: { pad?: number; children?: any }, ...kids: any[]) {
   const pad = props.pad ?? 7
   // 子节点两种约定都兜住：React 风格在 props.children，脚本运行时也可能按位置传入。
@@ -239,8 +242,8 @@ export function Card(props: { pad?: number; children?: any }, ...kids: any[]) {
     spacing={0}
     alignment="leading"
     padding={pad}
-    background={C.track}
-    cornerRadius={9}
+    background={CARD_FILL}
+    cornerRadius={10}
     frame={{ maxWidth: "infinity" }}
   >{children}</VStack>
 }
