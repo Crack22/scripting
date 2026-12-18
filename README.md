@@ -26,6 +26,12 @@
 
 **[一键导入][sp-import]**　[官网][sp-site]　[下载 ZIP][sp-zip]　[源码](widgets/SteamPulse/)
 
+## <img src="docs/icons/statusmetro.svg" width="24" height="24" alt=""> StatusMetro
+
+把 OpenAI、Anthropic、Cursor、Mistral、GitHub、Cloudflare、Vercel、npm、Discord 的运行状态画成一张地铁线路图，深浅双主题，简／繁／英／日四语言。
+
+**[一键导入][sm-import]**　[官网][sm-site]　[下载 ZIP][sm-zip]　[源码](widgets/StatusMetro/)
+
 ---
 
 <details>
@@ -37,6 +43,7 @@
    - **LDStatus**：登录 Linux.do，等升级指标出现后关闭登录窗口。之后点组件进入同步页，默认打开时刷新，前台每 20 分钟刷新一次。
    - **GitHub Pulse**：填 GitHub 用户名并同步一次；想更准确可填只读 Token。之后点组件进入同步页。
    - **Steam Pulse**：填 SteamID64 / 自定义 ID / 主页链接同步一次；想显示每款游戏的两周时长再填 Web API key（可选）。
+   - **StatusMetro**：点右上角「刷新」同步一次（首次进入没有快照会自动同步）。组件只显示上次同步的快照，数据来自各家 statuspage.io 公开接口，无需 key。
 3. 长按主屏幕空白处，添加 Scripting 小组件。长按组件，选「编辑小组件」，指定刚导入的脚本。
 
 </details>
@@ -60,3 +67,6 @@
 [sp-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FSteamPulse-latest.zip%22%5D
 [sp-site]: https://crack22.github.io/scripting/steam-pulse/
 [sp-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/SteamPulse-latest.zip
+[sm-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FStatusMetro-latest.zip%22%5D
+[sm-site]: https://crack22.github.io/scripting/status-metro/
+[sm-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/StatusMetro-latest.zip
