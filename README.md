@@ -32,6 +32,12 @@
 
 **[一键导入][sm-import]**　[官网][sm-site]　[下载 ZIP][sm-zip]　[源码](widgets/StatusMetro/)
 
+## <img src="docs/icons/trainboard.svg" width="24" height="24" alt=""> TrainBoard
+
+12306 余票大屏：小号显示下一趟车的发车倒计时，中号三趟翻牌行，大号完整站台屏（时钟、多行车次、席别与余票）。深浅双主题，简／繁／英／日四语言，不登录不下单。
+
+**[一键导入][tb-import]**　[官网][tb-site]　[下载 ZIP][tb-zip]　[源码](widgets/TrainBoard/)
+
 ---
 
 <details>
@@ -44,6 +50,7 @@
    - **GitHub Pulse**：填 GitHub 用户名并同步一次；想更准确可填只读 Token。之后点组件进入同步页。
    - **Steam Pulse**：填 SteamID64 / 自定义 ID / 主页链接同步一次；想显示每款游戏的两周时长再填 Web API key（可选）。
    - **StatusMetro**：点右上角「刷新」同步一次（首次进入没有快照会自动同步）。组件只显示上次同步的快照，数据来自各家 statuspage.io 公开接口，无需 key。
+   - **TrainBoard**：填出发站 / 到达站 / 日期（如「北京南」「上海虹桥」或电报码 VNP / AOH），点「同步余票」。组件只显示上次同步的快照，数据来自 12306 公开余票接口，不登录、不查个人信息、不下单。
 3. 长按主屏幕空白处，添加 Scripting 小组件。长按组件，选「编辑小组件」，指定刚导入的脚本。
 
 </details>
@@ -70,3 +77,6 @@
 [sm-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FStatusMetro-latest.zip%22%5D
 [sm-site]: https://crack22.github.io/scripting/status-metro/
 [sm-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/StatusMetro-latest.zip
+[tb-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FTrainBoard-latest.zip%22%5D
+[tb-site]: https://crack22.github.io/scripting/trainboard/
+[tb-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/TrainBoard-latest.zip
