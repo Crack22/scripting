@@ -38,6 +38,12 @@
 
 **[一键导入][tb-import]**　[官网][tb-site]　[下载 ZIP][tb-zip]　[源码](widgets/TrainBoard/)
 
+## <img src="docs/icons/netecg.svg" width="24" height="24" alt=""> NetECG
+
+把手机整机上传 / 下载做成医院监护仪式的心电图：每次采样是一个心跳，下载向上、上传向下，速度越高心跳越猛。三尺寸组件、锁屏实时活动、Loon 桥接与高速提醒，深浅双主题。
+
+**[一键导入][ne-import]**　[官网][ne-site]　[下载 ZIP][ne-zip]　[源码](widgets/NetECG/)
+
 ---
 
 <details>
@@ -51,6 +57,7 @@
    - **Steam Pulse**：填 SteamID64 / 自定义 ID / 主页链接同步一次；想显示每款游戏的两周时长再填 Web API key（可选）。
    - **StatusMetro**：点右上角「刷新」同步一次（首次进入没有快照会自动同步）。组件只显示上次同步的快照，数据来自各家 statuspage.io 公开接口，无需 key。
    - **TrainBoard**：填出发站 / 到达站 / 日期（如「北京南」「上海虹桥」或电报码 VNP / AOH），点「同步余票」。组件只显示上次同步的快照，数据来自 12306 公开余票接口，不登录、不查个人信息、不下单。
+   - **NetECG**：点「开始监测」即可（内置 Python 读 getifaddrs 网卡计数，统计整机流量，无需 VPN / 授权）；组件显示最后快照，实时看主页面或打开「锁屏实时活动」。Loon 联动可选：导入 `loon/NetECG.plugin` 并保持页面打开。
 3. 长按主屏幕空白处，添加 Scripting 小组件。长按组件，选「编辑小组件」，指定刚导入的脚本。
 
 </details>
@@ -80,3 +87,6 @@
 [tb-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FTrainBoard-latest.zip%22%5D
 [tb-site]: https://crack22.github.io/scripting/trainboard/
 [tb-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/TrainBoard-latest.zip
+[ne-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FNetECG-latest.zip%22%5D
+[ne-site]: https://crack22.github.io/scripting/netecg/
+[ne-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/NetECG-latest.zip
