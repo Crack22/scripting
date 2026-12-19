@@ -262,11 +262,19 @@ export class TrafficEngine {
         const raw = await this.deps.sample()
         if (!this.running || gen !== this.generation) return
         if (!raw || !raw.ok) throw new Error((raw && raw.err) || "读取网卡失败")
+        const allIfaces = Object.keys(raw.ifaces || {})
+        if (allIfaces.length === 0) {
+          const found = (raw.names || []).slice(0, 8).join(", ")
+          const hits = raw.hits && raw.hits.length ? ` · hits=${raw.hits.join("/")}` : ""
+          const via = raw.via ? ` · via=${raw.via}` : ""
+          const sy = raw.sysctlErr ? ` · sysctl=${raw.sysctlErr}` : ""
+          throw new Error(`未读到网卡计数${via}${hits}（发现 ${((raw.names || []).length)} 个网卡：${found || "无"}${sy}；点「测试数据源」看详情）`)
+        }
         const frame: RateInputFrame = { at: usedNow, ifaces: raw.ifaces || {} }
         const res = computeRates(this.frame, frame, prefs.iface, usedNow)
         this.frame = frame
         const used = res.used && res.used.length ? res.used : res.selected
-        ifaceLabel = used.length > 0 ? used.join("+") : "未发现网卡"
+        ifaceLabel = used.length > 0 ? used.join("+") : "无匹配网卡"
         if (res.ready) {
           sample = { t: usedNow, d: Math.round(res.down), u: Math.round(res.up) }
           deltaDown = res.deltaDown

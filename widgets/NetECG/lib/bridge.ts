@@ -29,20 +29,61 @@ export function normalizeLoonReport(input: any, now = Date.now()): LoonInfo | nu
     }
   }
   if (groups.length > 0) info.groups = groups
-  if (info.runningModel === undefined && !info.finalPolicy && !info.version && !info.groups) {
-    // 只有时间戳的空上报也算有效（说明 Loon 脚本能连上桥接）
-    return info
+  if (typeof input.focusGroup === "string" && input.focusGroup.trim()) {
+    info.focusGroup = input.focusGroup.trim().slice(0, 60)
+    if (typeof input.focusSelected === "string") info.focusSelected = input.focusSelected.trim().slice(0, 100)
+  }
+  if (input.debug && typeof input.debug === "object") {
+    const dbg: { keys?: string[]; groupsRaw?: string; final?: string } = {}
+    if (Array.isArray(input.debug.keys)) dbg.keys = input.debug.keys.slice(0, 40).map((x: any) => String(x).slice(0, 40))
+    if (typeof input.debug.groupsRaw === "string") dbg.groupsRaw = input.debug.groupsRaw.slice(0, 500)
+    if (typeof input.debug.final === "string") dbg.final = input.debug.final.slice(0, 100)
+    if (dbg.keys || dbg.groupsRaw || dbg.final) info.debug = dbg
   }
   return info
 }
 
-/** 从上报里挑一个「最像主策略」的组 */
-export function pickLoonPolicy(loon: LoonInfo | null): { group: string; selected: string } {
-  if (!loon || !Array.isArray(loon.groups)) return { group: "", selected: "" }
-  const preferred = ["节点", "选择", "代理", "Proxy", "proxy", "节点选择", "策略"]
-  let best = loon.groups.find((g) => g.selected && preferred.some((k) => g.name.indexOf(k) >= 0))
-  if (!best) best = loon.groups.find((g) => g.selected)
-  if (!best) best = loon.groups[0]
+/** 所有可选的策略组名（上报的 groups + focusGroup + 当前 watchGroup） */
+export function loonGroupOptions(loon: LoonInfo | null | undefined, watchGroup = ""): string[] {
+  const out: string[] = []
+  const seen: Record<string, boolean> = {}
+  const add = (n: any): void => {
+    const s = typeof n === "string" ? n.trim().slice(0, 60) : ""
+    if (s && !seen[s]) { seen[s] = true; out.push(s) }
+  }
+  if (loon && Array.isArray(loon.groups)) for (const g of loon.groups) add(g && g.name)
+  if (loon && loon.focusGroup) add(loon.focusGroup)
+  add(watchGroup)
+  return out.slice(0, 40)
+}
+
+/**
+ * 挑出要显示的 Loon 策略组：
+ *   · 传了 watchGroup（用户在 NetECG 里选的组名）→ 优先用它（groups 里的 / Loon 回传的 focus）
+ *   · 否则自动：优先常见主策略组名，再按关键词，再退到第一个有选中值的组
+ */
+export function pickLoonPolicy(loon: LoonInfo | null, watchGroup = ""): { group: string; selected: string } {
+  if (!loon) return { group: "", selected: "" }
+  const groups = Array.isArray(loon.groups) ? loon.groups : []
+  const wg = (watchGroup || "").trim()
+  if (wg) {
+    const g = groups.find((x) => x && x.name === wg)
+    if (loon.focusGroup === wg && loon.focusSelected) return { group: wg, selected: loon.focusSelected }
+    if (g && g.selected) return { group: g.name, selected: g.selected }
+    if (loon.focusGroup === wg) return { group: wg, selected: (g ? g.selected : "") || "" }
+    if (g) return { group: g.name, selected: g.selected || "" }
+    return { group: wg, selected: "" }
+  }
+  const exact = ["全球策略", "节点选择", "主策略", "Proxy", "代理", "Final", "final"]
+  for (const name of exact) {
+    const g = groups.find((x) => x && x.name === name && x.selected)
+    if (g) return { group: g.name, selected: g.selected }
+  }
+  const preferred = ["节点", "选择", "策略", "代理", "proxy", "Proxy"]
+  let best = groups.find((g) => g && g.selected && preferred.some((k) => g.name.indexOf(k) >= 0))
+  if (!best) best = groups.find((g) => g && g.selected)
+  if (!best && loon.focusGroup && loon.focusSelected) return { group: loon.focusGroup, selected: loon.focusSelected }
+  if (!best && groups.length > 0) best = groups[0]
   if (!best) return { group: "", selected: "" }
   return { group: best.name || "", selected: best.selected || "" }
 }
@@ -61,13 +102,14 @@ export interface LoonDisplay {
   ageMs: number
 }
 
-/** 给主页面/组件用的 Loon 摘要文案 */
-export function loonDisplay(loon: LoonInfo | null | undefined, now = Date.now()): LoonDisplay {
+/** 给主页面/组件用的 Loon 摘要文案（watchGroup 为空 = 自动） */
+export function loonDisplay(loon: LoonInfo | null | undefined, now = Date.now(), watchGroup = ""): LoonDisplay {
   const online = isLoonOnline(loon, now)
   const modeMap: Record<number, string> = { 0: "全局直连", 1: "分流", 2: "全局代理" }
   const mode = loon && loon.runningModel !== undefined ? modeMap[loon.runningModel] || "" : ""
-  const pol = pickLoonPolicy(loon || null)
-  const selected = pol.selected || (loon && loon.finalPolicy) || ""
+  const wg = (watchGroup || "").trim()
+  const pol = pickLoonPolicy(loon || null, wg)
+  const selected = pol.selected || (wg ? "" : ((loon && loon.finalPolicy) || ""))
   const group = pol.group
   const ageMs = loon && typeof loon.at === "number" ? Math.max(0, now - loon.at) : Infinity
   if (!loon) {
@@ -78,14 +120,16 @@ export function loonDisplay(loon: LoonInfo | null | undefined, now = Date.now())
   }
   const parts = ["Loon 在线"]
   if (mode) parts.push(mode)
-  const tail = selected ? `${group ? group + " · " : ""}${selected}` : (loon.finalPolicy || "")
+  let tail = selected ? `${group ? group + " · " : ""}${selected}` : ""
+  if (!tail && wg) tail = `${wg} · 等待 Loon 上报（15 秒内更新）`
+  if (!tail) tail = loon.finalPolicy || loon.version || "已连接本地桥接"
   return {
     online: true,
     mode,
     group,
     selected,
     title: parts.join(" · "),
-    detail: tail || (loon.version || "已连接本地桥接"),
+    detail: tail,
     ageMs,
   }
 }
@@ -135,6 +179,8 @@ function speedPayload(snap: Snapshot | null, prefs: Prefs): any {
   const up = snap ? snap.up : 0
   return {
     ok: true,
+    /** Scripting 页面里选择的 Loon 显示策略组（"" = 自动）；Loon 脚本会按它回传 focus */
+    watchGroup: (prefs && prefs.loonGroup) || "",
     speed: {
       down,
       up,
@@ -219,7 +265,7 @@ export function startBridge(handlers: BridgeHandlers): BridgeHandle {
     if (!info) return jsonResponse({ ok: false, error: "invalid payload" }, 400)
     try { handlers.onLoon(info) } catch {}
     const snap = handlers.getSnapshot()
-    return jsonResponse(speedPayload(snap, prefs))
+    return jsonResponse(speedPayload(snap, handlers.getPrefs()))
   })
 
   reg("/netecg/speed", async () => jsonResponse(speedPayload(handlers.getSnapshot(), handlers.getPrefs())))

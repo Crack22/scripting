@@ -24,7 +24,7 @@ import { buildTrafficBeats, pickWaveRef, windowSamples, type TrafficBeat } from 
 import { DARK } from "./lib/theme"
 import { drawTrafficScreen } from "./lib/render"
 import { loadLoon, loadPrefs, loadSnapshot, saveLoon, savePrefs, saveSnapshot } from "./lib/store"
-import { loonDisplay, startBridge } from "./lib/bridge"
+import { loonDisplay, loonGroupOptions, startBridge } from "./lib/bridge"
 import { buildLiveState, idleLiveState } from "./lib/live"
 import { NetEcgLiveActivity } from "./live_activity"
 
@@ -160,6 +160,7 @@ function Main() {
   const [loon, setLoon] = useState<LoonInfo | null>(loadLoon())
   const [bridgeInfo, setBridgeInfo] = useState<{ ok: boolean; port: number; error?: string } | null>(null)
   const [portText, setPortText] = useState(String(loadPrefs().port))
+  const [groupText, setGroupText] = useState(String(loadPrefs().loonGroup || ""))
   const [now, setNow] = useState(Date.now())
 
   const prefsRef = useRef<Prefs>(prefs)
@@ -377,11 +378,14 @@ function Main() {
       const r = await readCounters()
       const names = Object.keys(r.ifaces)
       const dt = Date.now() - t0
+      const via = r.via ? ` · via ${r.via}` : ""
       if (names.length === 0) {
-        setProbeMsg(`读取成功，但没有网卡计数（发现网卡：${(r.names || []).join(", ") || "无"}）· ${dt}ms`)
+        const hits = r.hits && r.hits.length ? ` · hits=${r.hits.join("/")}` : ""
+        const sy = r.sysctlErr ? ` · sysctl=${r.sysctlErr}` : ""
+        setProbeMsg(`读取成功但没有网卡计数${via}${hits}（发现网卡：${(r.names || []).join(", ") || "无"}${sy}）· ${dt}ms`)
       } else {
         const parts = names.slice(0, 6).map((n) => `${n} ↓${fmtBytes(r.ifaces[n][0])} ↑${fmtBytes(r.ifaces[n][1])}`)
-        setProbeMsg(`读取到 ${names.length} 个网卡：${parts.join("；")} · ${dt}ms`)
+        setProbeMsg(`读取到 ${names.length} 个网卡${via}：${parts.join("；")} · ${dt}ms`)
       }
     } catch (e: any) {
       setProbeMsg("读取失败：" + (e && e.message ? e.message : String(e)))
@@ -396,6 +400,35 @@ function Main() {
     }
     update({ port: n })
     setMessage(`Loon 桥接端口改为 ${n}（插件参数 port 也要改成 ${n}）`)
+  }
+
+  function chooseGroup(name: string) {
+    const g = (name || "").trim().slice(0, 60)
+    update({ loonGroup: g })
+    setGroupText(g)
+    setMessage(g
+      ? `已选择策略组「${g}」：Loon 下一轮上报后会显示它当前的选中项，切换节点后 15 秒内跟着变`
+      : "已切回「自动」：按常见主策略组自动挑一个显示")
+  }
+
+  function showLoonDebug() {
+    const L: any = loonRef.current || null
+    const info = {
+      watchGroup: prefsRef.current.loonGroup || "(auto)",
+      focusGroup: L && L.focusGroup,
+      focusSelected: L && L.focusSelected,
+      groups: L && Array.isArray(L.groups) ? L.groups.slice(0, 40).map((g: any) => `${g.name} → ${g.selected || "(空)"}`) : [],
+      finalPolicy: L && L.finalPolicy,
+      version: L && L.version,
+      keys: L && L.debug && L.debug.keys,
+      groupsRaw: L && L.debug && L.debug.groupsRaw,
+      final: L && L.debug && L.debug.final,
+    }
+    const text = JSON.stringify(info, null, 1)
+    try {
+      const D: any = (globalThis as any).Dialog
+      if (D && typeof D.alert === "function") D.alert({ title: "Loon 调试信息（可截图发我）", message: text.slice(0, 1800) })
+    } catch {}
   }
 
   // —— 挂载 / 卸载 ——
@@ -458,7 +491,9 @@ function Main() {
     } catch {}
   }
 
-  const ld = loonDisplay(loon || (s ? s.loon : null) || null, now)
+  const activeLoon = loon || (s ? s.loon : null) || null
+  const ld = loonDisplay(activeLoon, now, prefs.loonGroup)
+  const groupOpts = loonGroupOptions(activeLoon, prefs.loonGroup).slice(0, 24)
   const hasError = !!(s && s.error)
   const statusLabel = running
     ? (hasError ? "● 采样异常" : prefs.demo ? "● 演示中" : "● 监测中")
@@ -664,13 +699,52 @@ function Main() {
 
               <Rectangle fill={C.divider} frame={{ width: innerW, height: 1 }} />
 
+              <Text font={10} fontWeight="semibold" fontDesign="monospaced" foregroundStyle={C.faint} lineLimit={1}>{"要显示哪个策略组（跟着 Loon 里的选择变）"}</Text>
+              <ScrollView axes="horizontal" scrollIndicator="never" frame={{ width: innerW, alignment: "leading" }}>
+                <HStack alignment="center" spacing={8}>
+                  <Chip label="自动" active={!prefs.loonGroup} onTap={() => chooseGroup("")} />
+                  {groupOpts.map((name) => (
+                    <Chip key={name} label={name} active={prefs.loonGroup === name} onTap={() => chooseGroup(name)} />
+                  ))}
+                </HStack>
+              </ScrollView>
+              <TextField
+                title="策略组名"
+                value={groupText}
+                onChanged={(v: string) => setGroupText(v)}
+                prompt="手动填 Loon 里的策略组名，如：全球策略 / 节点选择 / 油管视频"
+                textFieldStyle="plain"
+                autocorrectionDisabled
+                font={13}
+                padding={{ horizontal: 12, vertical: 9 }}
+                frame={{ maxWidth: "infinity", alignment: "leading" }}
+                background={{ style: C.field, shape: { type: "rect", cornerRadius: 10 } }}
+                overlay={<RoundedRectangle cornerRadius={10} stroke={{ shapeStyle: C.divider, strokeStyle: { lineWidth: 1 } }} />}
+              />
+              <HStack alignment="center" spacing={10} frame={{ maxWidth: "infinity" }}>
+                <Button
+                  title={prefs.loonGroup ? `✓ 正在显示：${prefs.loonGroup}` : "应用策略组"}
+                  buttonStyle="bordered"
+                  buttonBorderShape={{ roundedRectangleRadius: 10 }}
+                  controlSize="small"
+                  action={() => chooseGroup(groupText)}
+                />
+                <Spacer minLength={0} />
+                <Text font={9} foregroundStyle={C.faint} lineLimit={2} frame={{ maxWidth: 150, alignment: "trailing" }}>
+                  {"选完回传给 Loon 插件，15 秒内按该组上报"}
+                </Text>
+              </HStack>
+
+              <Rectangle fill={C.divider} frame={{ width: innerW, height: 1 }} />
+
               <HStack alignment="center" spacing={8} frame={{ maxWidth: "infinity" }}>
                 <Text font={10} fontDesign="monospaced" foregroundStyle={bridgeInfo && bridgeInfo.ok ? C.accentDim : (bridgeInfo ? C.red : C.faint)} lineLimit={2} frame={{ maxWidth: "infinity", alignment: "leading" }}>{bridgeText}</Text>
+                <Button title="调试信息" buttonStyle="borderless" controlSize="small" tint={C.muted} action={showLoonDebug} />
                 <Button title="查看 JSON" buttonStyle="borderless" controlSize="small" tint={C.accent} action={() => openHttp(`http://127.0.0.1:${prefs.port}/netecg/speed`)} />
               </HStack>
 
               <Text font={11} foregroundStyle={C.muted} lineLimit={10}>
-                {"① 把压缩包里的 loon/NetECG.plugin 导入 Loon（3.5.1(983)+），启用后在 Loon「插件」里能看到「NetECG 流量心电图 · Loon 桥接」。\n② 本页保持打开（或打开上面的「后台保持」），桥接 127.0.0.1:18960 才在线。\n③ Loon 每 15 秒上报运行模式 / 策略组 / 节点；插件参数 threshold（KB/s）> 0 时，上下行超阈值会发通知，点通知跳回 Scripting 看实时波形。\n④ Loon 脚本 API 不暴露系统流量计数：上下行数据来自 iOS 网卡计数（getifaddrs），Loon 插件负责状态提示与高速提醒联动。"}
+                {"① 导入 loon/NetECG.plugin（或从 loon-plugins 仓库 loon-netecg/ 安装）并启用，Loon「插件」里能看到「NetECG 流量心电图 · Loon 桥接」。\n② 本页保持打开（或打开上面的「后台保持」），桥接 127.0.0.1:18960 才在线。\n③ 上面选一个策略组（或手填组名）：Loon 下一轮会按该组回报当前选中项，这里、大号组件会跟着你在 Loon 里的选择变；「自动」按常见主策略组挑。\n④ 插件参数 threshold（KB/s）> 0 时，上下行超阈值发通知，点通知跳回 Scripting 看实时波形。Loon API 不暴露流量计数，上下行数据来自 iOS 网卡计数（getifaddrs）。"}
               </Text>
             </Card>
           </VStack>
@@ -703,7 +777,7 @@ const STEPS = [
   "点「开始监测」→ 本页每秒读取一次网卡计数并画出双导联心电图（上跳 = 下载，下跳 = 上传）。",
   "长按主屏幕 → 添加 Scripting 小组件 → 编辑 → 选 NetECG；组件显示最近一段波形与速度。",
   "想锁屏看：打开「锁屏实时活动」并开始监测（会同时开启静音音频保活）。",
-  "想联动 Loon：导入 loon/NetECG.plugin 并启用，本页保持打开即可看到 Loon 在线状态 / 策略节点 / 高速提醒。",
+  "想联动 Loon：导入 loon/NetECG.plugin 并启用，本页保持打开 → 在「Loon 联动」里选要跟随的策略组，切换节点后 15 秒内这里和组件跟着变。",
 ]
 
 export { Main }

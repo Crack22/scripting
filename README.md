@@ -57,7 +57,7 @@
    - **Steam Pulse**：填 SteamID64 / 自定义 ID / 主页链接同步一次；想显示每款游戏的两周时长再填 Web API key（可选）。
    - **StatusMetro**：点右上角「刷新」同步一次（首次进入没有快照会自动同步）。组件只显示上次同步的快照，数据来自各家 statuspage.io 公开接口，无需 key。
    - **TrainBoard**：填出发站 / 到达站 / 日期（如「北京南」「上海虹桥」或电报码 VNP / AOH），点「同步余票」。组件只显示上次同步的快照，数据来自 12306 公开余票接口，不登录、不查个人信息、不下单。
-   - **NetECG**：点「开始监测」即可（内置 Python 读 getifaddrs 网卡计数，统计整机流量，无需 VPN / 授权）；组件显示最后快照，实时看主页面或打开「锁屏实时活动」。Loon 联动可选：从 [loon-plugins](https://github.com/Crack22/loon-plugins/tree/main/loon-netecg) 导入 `loon-netecg/NetECG.plugin` 并保持页面打开。
+   - **NetECG**：点「开始监测」即可（内置 Python 读 getifaddrs 网卡计数，统计整机流量，无需 VPN / 授权）；组件显示最后快照，实时看主页面或打开「锁屏实时活动」。Loon 联动可选：从 [loon-plugins](https://github.com/Crack22/loon-plugins/tree/main/loon-netecg) 导入 `loon-netecg/NetECG.plugin` 并保持页面打开；页面里可选要跟随的 Loon 策略组（全球策略 / 节点选择 / 油管视频…），切换节点后 15 秒内页面和大号组件跟着变。
 3. 长按主屏幕空白处，添加 Scripting 小组件。长按组件，选「编辑小组件」，指定刚导入的脚本。
 
 </details>

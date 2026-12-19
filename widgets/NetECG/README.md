@@ -1,4 +1,4 @@
-# NetECG 0.1.0
+# NetECG 0.1.1
 
 **手机流量「心电图」组件** — 用 ICU 监护仪看实时网速：每次采样是一个心跳，
 **上跳（绿）= 下载 / 下行，下跳（琥珀）= 上传 / 上行**；速度越高，心跳越猛；没流量时是贴着中线的微小基线波。
@@ -10,6 +10,8 @@
 - 演示模式：不读系统网卡，用合成流量预览波形与实时活动（始终带 `DEMO` 标记）
 
 > 预览图见附件 `netecg-preview.png`（**效果示意 · 示例数据，非真机截图**）
+
+**0.1.1 修复**：iOS 上 Python 的 `platform.system()` 会返回 `"iOS"` 而不是 `"Darwin"`，旧版据此走 Linux 布局分支 → `getifaddrs` 匹配不到 AF_LINK，页面显示「未发现网卡 / 0 B/s」。现在改为**同时探测 Darwin / Linux 两种 sockaddr 布局**，并新增 `sysctl NET_RT_IFLIST2`（`if_data64`）回退；读不到计数时会直接给出详细报错。另新增 **Loon 策略组自由选择**。
 
 ## 文件结构
 
@@ -32,7 +34,7 @@ NetECG/
 │   └── bridge.ts      Loon 本地桥接（HttpServer）
 ├── loon/
 │   ├── NetECG.plugin        Loon 插件（cron 每 15 秒 + network-changed）
-│   └── netecg-bridge.js     Loon 桥接脚本（兼容对象参数与旧语法字符串参数）
+│   └── netecg-bridge.js     Loon 桥接脚本（上报全部策略组；按页面选择回传 focusGroup/focusSelected）
 └── README.md
 ```
 
@@ -93,6 +95,7 @@ Scripting 的 `Device.networkInterfaces()` 只给 IP 地址，**没有流量计�
 | 锁屏实时活动 | 见上；需 iOS 16.2+ 且系统允许 Scripting 实时活动 |
 | Loon 本地桥接 | 127.0.0.1 上的 HttpServer（默认端口 18960），只在 NetECG 主页面打开期间存在 |
 | 桥接端口 | 改端口后 Loon 插件 `[Argument]` 的 `port` 要同步改 |
+| Loon 显示策略组 | 「自动」或点选 / 手填一个策略组（如 全球策略 / 节点选择 / 油管视频）。选择会随桥接回包 `watchGroup` 传给 Loon 脚本，之后按该组回报当前选中项；你在 Loon 里切换节点后 15 秒内这里和大号组件跟着变 |
 
 ## Loon 联动（可选）
 
@@ -101,6 +104,13 @@ Scripting 的 `Device.networkInterfaces()` 只给 IP 地址，**没有流量计�
 - 流量数据 → 始终来自 iOS 网卡计数（getifaddrs），不依赖 Loon；
 - Loon 插件 → 每 15 秒把 `running_model` / `final` / 各策略组的选中项 / `$loon` 版本 POST 到 `http://127.0.0.1:<port>/netecg/loon`；
   NetECG 回包带上当前 `speed { down, up, totalDown, totalUp, ... }`，Loon 脚本在超过 `threshold` 时发通知（30 秒内只提醒一次，点通知跳回 Scripting 的 NetECG）。
+
+### 跟着你的选择变化
+
+- 在 NetECG 页面的「02 Loon 联动」里有一排**策略组 chips**（自动 / 全球策略 / 节点选择 / 油管视频 …，来自 Loon 上报的 `all_policy_groups`），也可以手填策略组名。
+- 选中的组名会保存到偏好 `loonGroup`，并在 `/netecg/loon` 的回包里作为 `watchGroup` 返回；Loon 脚本把它存到 `$persistentStore`，下一轮就带上 `focusGroup + focusSelected` 上报，**换组后会在同一次上报里立即补发一次**，不用等 15 秒。
+- 显示优先级：所选策略组的 `focusSelected` → 该组在 `groups` 里的 `selected` → 「等待 Loon 上报」；「自动」会优先挑 `全球策略 / 节点选择 / Proxy / 代理` 这类主策略组。
+- 如果页面「Loon 在线」下显示的节点不对：点「调试信息」把弹窗截图发来（里面是 `getConfig()` 的键名、原始 `all_policy_groups`、`final` 等）。
 
 ### 安装
 
@@ -144,6 +154,13 @@ Scripting 的 `Device.networkInterfaces()` 只给 IP 地址，**没有流量计�
 - **只读 32 位计数**：极高速（> 128MB/采样间隔）时回绕判断可能偏保守，按 0 处理一拍。
 
 ## 更新日志
+
+### 0.1.1
+- **修复真机读不到网卡计数（0 B/s / 未发现网卡）**：iOS 的 Python 把 `platform.system()` 报成 `"iOS"`，旧代码据此走 Linux 分支；现在 `getifaddrs` 不依赖平台名，逐条探测 Darwin（`sa_family` 偏移 1 = AF_LINK 18，`if_data` 40/44）与 Linux 布局。
+- 新增 `sysctl NET_RT_IFLIST2`（`RTM_IFINFO2` / `if_data64`，64 位计数）回退；解析不再把 64 位计数截断成 32 位，`wrapDelta` 兼容 64 位。
+- 读不到计数时明确报错并在「测试数据源」显示 `via / hits / 发现的网卡 / sysctl 错误`，不再静默显示 0 B/s；选中的网卡类型没有匹配项时显示「无匹配网卡」。
+- **Loon 策略组自由选择**：页面里点选或手填要显示的策略组，桥接回包 `watchGroup` → Loon 脚本立刻按该组补报并持久化；之后每 15 秒上报全部策略组 + 所选组的 `focusSelected`，切换节点后页面和大号组件跟着变；「自动」优先 全球策略 / 节点选择。
+- Loon 脚本策略组发现更稳（数组 / 对象 / 常见别名字段），并附带 `debug`（键名、原始策略组）供页面「调试信息」查看。
 
 ### 0.1.0
 - 首个版本：getifaddrs 实时采样、双导联流量 ECG、三尺寸组件、主页面 ICU 控制台、锁屏实时活动、Loon 本地桥接 + 插件 + 高速提醒、演示模式。

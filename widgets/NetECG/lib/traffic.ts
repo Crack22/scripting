@@ -11,8 +11,62 @@ declare const Python: { run(code: string, options?: any): Promise<{ output: stri
 export const PY_SAMPLE_CODE = `
 import ctypes, json, platform
 
+def scan_sysctl(libc):
+    # 回退方案：sysctl NET_RT_IFLIST2 -> RTM_IFINFO2 (0x12) / if_data64（64 位计数）
+    try:
+        libc.sysctl.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_uint, ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p, ctypes.c_size_t]
+        libc.sysctl.restype = ctypes.c_int
+    except Exception:
+        return {}
+    try:
+        libc.if_indextoname.argtypes = [ctypes.c_uint, ctypes.c_char_p]
+        libc.if_indextoname.restype = ctypes.c_char_p
+    except Exception:
+        pass
+    mib = (ctypes.c_int * 6)(4, 17, 0, 0, 6, 0)
+    size = ctypes.c_size_t(0)
+    try:
+        rc = libc.sysctl(mib, 6, None, ctypes.byref(size), None, 0)
+    except Exception:
+        return {}
+    if rc != 0 or size.value <= 0 or size.value > 4 * 1024 * 1024:
+        return {}
+    buf = ctypes.create_string_buffer(size.value)
+    try:
+        rc = libc.sysctl(mib, 6, buf, ctypes.byref(size), None, 0)
+    except Exception:
+        return {}
+    if rc != 0:
+        return {}
+    data = buf.raw[:size.value]
+    out = {}
+    off = 0
+    total = len(data)
+    while off + 4 <= total:
+        msglen = int.from_bytes(data[off:off + 2], "little")
+        mtype = data[off + 3]
+        if msglen < 4:
+            break
+        if mtype == 0x12 and off + 112 <= total:
+            # struct if_msghdr2: ifm_index +12, if_data64 +32, ifi_ibytes +64(=>96), ifi_obytes +72(=>104)
+            idx = int.from_bytes(data[off + 12:off + 14], "little")
+            ib = int.from_bytes(data[off + 96:off + 104], "little")
+            ob = int.from_bytes(data[off + 104:off + 112], "little")
+            name = ""
+            try:
+                nb = ctypes.create_string_buffer(32)
+                if libc.if_indextoname(idx, nb):
+                    name = nb.value.decode("utf-8", "replace")
+            except Exception:
+                name = ""
+            if not name:
+                name = "if%d" % idx
+            out[name] = [ib, ob]
+        off += msglen
+    return out
+
 def netecg_sample():
-    out = {"ok": False, "plat": platform.system(), "ifaces": {}, "names": []}
+    out = {"ok": False, "plat": platform.system(), "ifaces": {}, "names": [], "via": "", "hits": [0, 0]}
     libc = None
     last_err = None
     for path in (None, "/usr/lib/libSystem.B.dylib", "/usr/lib/libSystem.dylib", "libSystem.B.dylib"):
@@ -38,70 +92,83 @@ def netecg_sample():
         ("ifa_dstaddr", ctypes.c_void_p),
         ("ifa_data", ctypes.c_void_p),
     ]
+    names = []
+    ifs = {}
+    hits = [0, 0]
     try:
         libc.getifaddrs.argtypes = [ctypes.POINTER(ctypes.POINTER(ifaddrs))]
         libc.getifaddrs.restype = ctypes.c_int
         libc.freeifaddrs.argtypes = [ctypes.POINTER(ifaddrs)]
         libc.freeifaddrs.restype = None
-    except Exception as e:
-        out["err"] = "bind: " + str(e)
-        return out
-    head = ctypes.POINTER(ifaddrs)()
-    try:
+        head = ctypes.POINTER(ifaddrs)()
         rc = libc.getifaddrs(ctypes.byref(head))
+        if rc != 0:
+            try:
+                errno = ctypes.get_errno()
+            except Exception:
+                errno = -1
+            out["err"] = "getifaddrs rc=%d errno=%d" % (rc, errno)
+        else:
+            try:
+                cur = head
+                n = 0
+                while cur and n < 512:
+                    ia = cur.contents
+                    try:
+                        name = (ia.ifa_name or b"").decode("utf-8", "replace")
+                    except Exception:
+                        name = ""
+                    if name and name not in names:
+                        names.append(name)
+                    addr = ia.ifa_addr
+                    data = ia.ifa_data
+                    if name and addr and data:
+                        # 同时探测 Darwin / Linux 两种 sockaddr 布局，不依赖 platform.system()：
+                        # iOS 上的 Python 会把 platform.system() 报成 "iOS" 而不是 "Darwin"
+                        style = None
+                        try:
+                            if ctypes.c_ubyte.from_address(addr + 1).value == 18:
+                                style = "darwin"   # Darwin: sa_len(0), sa_family(1); AF_LINK=18
+                            elif ctypes.c_uint16.from_address(addr).value == 17:
+                                style = "linux"    # Linux: sa_family(uint16) at 0; AF_PACKET=17
+                        except Exception:
+                            style = None
+                        try:
+                            if style == "darwin":
+                                rx = ctypes.c_uint32.from_address(data + 40).value
+                                tx = ctypes.c_uint32.from_address(data + 44).value
+                                ifs[name] = [rx, tx]
+                                hits[0] += 1
+                            elif style == "linux":
+                                rx = ctypes.c_uint32.from_address(data + 8).value
+                                tx = ctypes.c_uint32.from_address(data + 12).value
+                                ifs[name] = [rx, tx]
+                                hits[1] += 1
+                        except Exception:
+                            pass
+                    cur = ia.ifa_next
+                    n += 1
+            finally:
+                try:
+                    libc.freeifaddrs(head)
+                except Exception:
+                    pass
     except Exception as e:
         out["err"] = "getifaddrs: " + str(e)
-        return out
-    if rc != 0:
+    via = "getifaddrs" if ifs else ""
+    if not ifs:
         try:
-            errno = ctypes.get_errno()
-        except Exception:
-            errno = -1
-        out["err"] = "getifaddrs rc=%d errno=%d" % (rc, errno)
-        return out
-    darwin = platform.system() == "Darwin"
-    ifs = {}
-    names = []
-    n = 0
-    try:
-        cur = head
-        while cur and n < 512:
-            ia = cur.contents
-            try:
-                name = (ia.ifa_name or b"").decode("utf-8", "replace")
-            except Exception:
-                name = ""
-            if name and name not in names:
-                names.append(name)
-            addr = ia.ifa_addr
-            data = ia.ifa_data
-            if name and addr and data:
-                if darwin:
-                    fam = ctypes.c_ubyte.from_address(addr + 1).value
-                    is_link = fam == 18
-                else:
-                    fam = ctypes.c_uint16.from_address(addr).value
-                    is_link = fam == 17
-                if is_link:
-                    if darwin:
-                        rx = ctypes.c_uint32.from_address(data + 40).value
-                        tx = ctypes.c_uint32.from_address(data + 44).value
-                    else:
-                        rx = ctypes.c_uint32.from_address(data + 8).value
-                        tx = ctypes.c_uint32.from_address(data + 12).value
-                    ifs[name] = [rx, tx]
-            cur = ia.ifa_next
-            n += 1
-    except Exception as e:
-        out["err"] = "scan: " + str(e)
-    finally:
-        try:
-            libc.freeifaddrs(head)
-        except Exception:
-            pass
+            sc = scan_sysctl(libc)
+            if sc:
+                ifs = sc
+                via = "sysctl"
+        except Exception as e2:
+            out["sysctl_err"] = str(e2)
     out["ok"] = True
     out["ifaces"] = ifs
-    out["names"] = names[:40]
+    out["names"] = names[:48]
+    out["hits"] = hits
+    out["via"] = via
     return out
 
 print(json.dumps(netecg_sample(), separators=(",", ":")))
@@ -113,6 +180,9 @@ export interface RawCounters {
   names?: string[]
   err?: string
   plat?: string
+  via?: string
+  hits?: number[]
+  sysctlErr?: string
 }
 
 /** 解析 Python 的输出（取最后一个 JSON 行） */
@@ -137,17 +207,20 @@ export function parseCounterOutput(output: string): RawCounters {
         if (Array.isArray(v) && v.length >= 2) {
           const rx = Number(v[0])
           const tx = Number(v[1])
-          if (Number.isFinite(rx) && Number.isFinite(tx)) ifaces[k] = [rx >>> 0, tx >>> 0]
+          if (Number.isFinite(rx) && Number.isFinite(tx) && rx >= 0 && tx >= 0) ifaces[k] = [rx, tx]
         }
       }
     }
-    const names = Array.isArray(obj.names) ? obj.names.map((x: any) => String(x)).slice(0, 40) : []
+    const names = Array.isArray(obj.names) ? obj.names.map((x: any) => String(x)).slice(0, 48) : []
     return {
       ok: !!obj.ok,
       ifaces,
       names,
       err: typeof obj.err === "string" ? obj.err : undefined,
       plat: typeof obj.plat === "string" ? obj.plat : undefined,
+      via: typeof obj.via === "string" ? obj.via : undefined,
+      hits: Array.isArray(obj.hits) ? obj.hits.map((x: any) => Number(x) || 0) : undefined,
+      sysctlErr: typeof obj.sysctl_err === "string" ? obj.sysctl_err : undefined,
     }
   }
   // Python 报错（traceback）时把末尾几行带出来，方便真机诊断
@@ -199,8 +272,10 @@ export function selectIfaces(ifaces: Record<string, [number, number]>, selection
 export function wrapDelta(prev: number, cur: number): number {
   if (!Number.isFinite(prev) || !Number.isFinite(cur)) return 0
   if (cur >= prev) return cur - prev
+  // 64 位计数（sysctl）不会在 4GB 回绕：变小只可能是接口重置
+  if (prev > 4294967295 || cur > 4294967295) return 0
   const wrapped = cur + 4294967296 - prev
-  // 正常回绕：跨过 4GB 后的小增量（<= 128MB，2 秒采样内不可能更多）；否则视为计数器被系统重置
+  // 32 位计数器正常回绕：跨过 4GB 后的小增量（<= 128MB，2 秒采样内不可能更多）；否则视为被系统重置
   return wrapped <= 134217728 ? wrapped : 0
 }
 

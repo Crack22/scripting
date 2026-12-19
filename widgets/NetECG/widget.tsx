@@ -102,7 +102,7 @@ function runURL(): string | undefined {
   }
 }
 
-function buildViewData(fam: Family, scheme: Scheme, snap0: Snapshot | null, now: number): ViewData {
+function buildViewData(fam: Family, scheme: Scheme, snap0: Snapshot | null, now: number, watchGroup = ""): ViewData {
   const window = FAMILY_WINDOW[fam]
   const pal = paletteFor(scheme)
   if (!snap0 || !Array.isArray(snap0.samples)) {
@@ -131,7 +131,7 @@ function buildViewData(fam: Family, scheme: Scheme, snap0: Snapshot | null, now:
   const beats = buildTrafficBeats(list, {
     refDown, refUp, seed: `${APP_NAME}|widget|${fam}|${snap.startedAt || 0}`, padTo: window.beats,
   })
-  const loon = loonDisplay(snap.loon || null, now)
+  const loon = loonDisplay(snap.loon || null, now, watchGroup)
   const linkText = demo ? "DEMO" : (snap.ifaceLabel ? `${fmtLink(snap.link)} · ${snap.ifaceLabel}` : fmtLink(snap.link))
   return { snap, beats, pal, scheme, live, stale, paused, statusText, statusInk, now, ageMs, loon, demo, linkText }
 }
@@ -373,10 +373,10 @@ function WidgetBody({ scheme }: { scheme: Scheme }) {
   const ww = Math.max(40, Math.round(sz.w))
   const hh = Math.max(40, Math.round(sz.h))
   const snap = loadSnapshot()
-  loadPrefs()
+  const prefs = loadPrefs()
   const now = Date.now()
   // 快照不存在时给出空态（不伪造数据）
-  const v = buildViewData(fam, scheme, snap, now)
+  const v = buildViewData(fam, scheme, snap, now, prefs.loonGroup)
   const url = runURL()
   const body = fam === "small"
     ? <SmallWidget v={v} ww={ww} hh={hh} />
