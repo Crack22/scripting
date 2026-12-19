@@ -90,4 +90,11 @@ const builder: LiveActivityUIBuilder<LiveState> = (state: LiveState) => {
   )
 }
 
-export const NetEcgLiveActivity = LiveActivity.register("NetECG", builder)
+// Mac / 旧系统可能没有 LiveActivity 或注册会抛错：失败时返回 null，主页面会跳过实时活动
+export const NetEcgLiveActivity: any = (() => {
+  try {
+    return (LiveActivity as any).register("NetECG", builder)
+  } catch (e) {
+    return null
+  }
+})()

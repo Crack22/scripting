@@ -40,7 +40,7 @@
 
 ## <img src="docs/icons/netecg.svg" width="24" height="24" alt=""> NetECG
 
-把手机整机上传 / 下载做成医院监护仪式的心电图：每次采样是一个心跳，下载向上、上传向下，速度越高心跳越猛。三尺寸组件、锁屏实时活动、Loon 桥接与高速提醒，深浅双主题。
+把手机 / Mac 整机上传 / 下载做成医院监护仪式的心电图：每次采样是一个心跳，下载向上、上传向下，速度越高心跳越猛。三尺寸组件、锁屏实时活动（iOS）、Loon 桥接与高速提醒，深浅双主题；0.1.2 起支持 Scripting for Mac。
 
 **[一键导入][ne-import]**　[官网][ne-site]　[下载 ZIP][ne-zip]　[源码](widgets/NetECG/)
 

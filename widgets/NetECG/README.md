@@ -1,4 +1,4 @@
-# NetECG 0.1.1
+# NetECG 0.1.2
 
 **手机流量「心电图」组件** — 用 ICU 监护仪看实时网速：每次采样是一个心跳，
 **上跳（绿）= 下载 / 下行，下跳（琥珀）= 上传 / 上行**；速度越高，心跳越猛；没流量时是贴着中线的微小基线波。
@@ -10,6 +10,17 @@
 - 演示模式：不读系统网卡，用合成流量预览波形与实时活动（始终带 `DEMO` 标记）
 
 > 预览图见附件 `netecg-preview.png`（**效果示意 · 示例数据，非真机截图**）
+
+## 在 Mac 上用（Scripting for Mac）
+
+同一份 zip 可以直接导入 **Scripting for Mac**（`Device.systemName === "macOS"`）：
+
+- **数据源（多级回退）**：内置 Python `ctypes getifaddrs` → `sysctl NET_RT_IFLIST2` → Python 里 `subprocess netstat -ibn` → JS `Shell.run("netstat -ibn")`。Mac 上 `platform.system()` 正常是 `Darwin`，`getifaddrs` 直接可用；「测试数据源」会显示 `via=getifaddrs / sysctl / netstat`。
+- **界面**：Mac 窗口宽度不固定，主页面固定 390pt 居中列（卡片 / Canvas 不会被拉满整屏）；自动隐藏 iOS 专属的「后台保持 / 锁屏实时活动」开关；桌面组件大小跟随 Scripting Mac 小组件尺寸。
+- **不需要后台保活**：Mac 不会像 iOS 那样挂起 App，保持 NetECG 脚本窗口打开（或最小化）就一直采样；关闭窗口 / 退出脚本后停止。
+- **实时活动**：macOS 没有 ActivityKit，`live_activity.tsx` 的注册做了 try/catch 保护，Mac 上不会因为 LiveActivity 报错。
+- **Loon for Mac**：和 iOS 用同一个 Loon 插件（`loon-netecg/NetECG.plugin`，或脚本 `netecg-bridge.js`），本地桥接仍是 `127.0.0.1:18960`；NetECG 窗口保持打开即可看到「Loon 在线 · 分流 · 策略节点」，在页面上选策略组同样跟着变。若你的 Loon for Mac 版本不支持插件导入，可在配置的 `[Script]` 里加一行：`cron "*/15 * * * * *" script-path=<netecg-bridge.js 的本地路径或 URL>, argument="port=18960&threshold=0&script_name=NetECG", tag=NetECG 状态上报, timeout=8, enable=true`。
+- **桌面组件**：Scripting Mac 的小组件读同一份 Storage 快照（小/中/大三种尺寸）；组件仍是快照（系统节流刷新），实时波形看 NetECG 窗口。
 
 **0.1.1 修复**：iOS 上 Python 的 `platform.system()` 会返回 `"iOS"` 而不是 `"Darwin"`，旧版据此走 Linux 布局分支 → `getifaddrs` 匹配不到 AF_LINK，页面显示「未发现网卡 / 0 B/s」。现在改为**同时探测 Darwin / Linux 两种 sockaddr 布局**，并新增 `sysctl NET_RT_IFLIST2`（`if_data64`）回退；读不到计数时会直接给出详细报错。另新增 **Loon 策略组自由选择**。
 
@@ -154,6 +165,12 @@ Scripting 的 `Device.networkInterfaces()` 只给 IP 地址，**没有流量计�
 - **只读 32 位计数**：极高速（> 128MB/采样间隔）时回绕判断可能偏保守，按 0 处理一拍。
 
 ## 更新日志
+
+### 0.1.2（macOS 支持）
+- 适配 **Scripting for Mac**：主页面固定 390pt 居中列（外层居中），隐藏 iOS 专属的「后台保持 / 锁屏实时活动」开关，标题栏显示 `macOS`。
+- 采样新增多条 Mac 回退：Python 内 `subprocess netstat -ibn`、JS `Shell.run("netstat -ibn")`（`parseNetstatOutput`，兼容空地址列 / lo0 等行）；`via` 会显示 `getifaddrs / sysctl / netstat`。
+- `LiveActivity.register` 加 try/catch，Mac 上返回 null 不会让脚本崩溃；`startActivity` 对不支持平台给出提示。
+- 桌面组件：`widgetBackground` 统一挂到最外层根节点、去掉大号 Canvas 的 `overlay` 描边、环境回调加 try/catch，并加最小错误兜底组件（渲染失败时显示错误文字而不是空白）。
 
 ### 0.1.1
 - **修复真机读不到网卡计数（0 B/s / 未发现网卡）**：iOS 的 Python 把 `platform.system()` 报成 `"iOS"`，旧代码据此走 Linux 分支；现在 `getifaddrs` 不依赖平台名，逐条探测 Darwin（`sa_family` 偏移 1 = AF_LINK 18，`if_data` 40/44）与 Linux 布局。

@@ -65,6 +65,37 @@ def scan_sysctl(libc):
         off += msglen
     return out
 
+def scan_netstat():
+    # macOS 自带 netstat -ibn（Ibytes / Obytes 列）；给没有 ctypes / sysctl 的环境兜底
+    try:
+        import subprocess
+    except Exception:
+        return {}
+    text = ""
+    for cmd in (["netstat", "-ibn"], ["/usr/sbin/netstat", "-ibn"], ["netstat", "-ib"]):
+        try:
+            text = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=4).decode("utf-8", "replace")
+            if text.strip():
+                break
+        except Exception:
+            text = ""
+    res = {}
+    if not text:
+        return res
+    for line in text.splitlines():
+        p = line.split()
+        if len(p) < 10:
+            continue
+        try:
+            nums = [int(x) for x in p[-7:]]
+        except Exception:
+            continue
+        name = p[0]
+        if name == "Name" or name in res:
+            continue
+        res[name] = [nums[2], nums[5]]
+    return res
+
 def netecg_sample():
     out = {"ok": False, "plat": platform.system(), "ifaces": {}, "names": [], "via": "", "hits": [0, 0]}
     libc = None
@@ -164,6 +195,14 @@ def netecg_sample():
                 via = "sysctl"
         except Exception as e2:
             out["sysctl_err"] = str(e2)
+    if not ifs:
+        try:
+            ns = scan_netstat()
+            if ns:
+                ifs = ns
+                via = "netstat"
+        except Exception as e3:
+            out["netstat_err"] = str(e3)
     out["ok"] = True
     out["ifaces"] = ifs
     out["names"] = names[:48]
@@ -183,6 +222,7 @@ export interface RawCounters {
   via?: string
   hits?: number[]
   sysctlErr?: string
+  netstatErr?: string
 }
 
 /** 解析 Python 的输出（取最后一个 JSON 行） */
@@ -221,6 +261,7 @@ export function parseCounterOutput(output: string): RawCounters {
       via: typeof obj.via === "string" ? obj.via : undefined,
       hits: Array.isArray(obj.hits) ? obj.hits.map((x: any) => Number(x) || 0) : undefined,
       sysctlErr: typeof obj.sysctl_err === "string" ? obj.sysctl_err : undefined,
+      netstatErr: typeof obj.netstat_err === "string" ? obj.netstat_err : undefined,
     }
   }
   // Python 报错（traceback）时把末尾几行带出来，方便真机诊断
@@ -228,20 +269,69 @@ export function parseCounterOutput(output: string): RawCounters {
   throw new Error("采样输出无法解析：" + tail)
 }
 
-/** 调一次 Python 采样。失败时抛出带原因的 Error */
+/** 解析 macOS `netstat -ibn` 输出（Name ... Ipkts Ierrs Ibytes Opkts Oerrs Obytes Coll） */
+export function parseNetstatOutput(output: string): Record<string, [number, number]> {
+  const out: Record<string, [number, number]> = {}
+  for (const line of String(output || "").split(/\r?\n/)) {
+    const p = line.trim().split(/\s+/)
+    if (p.length < 10) continue
+    const tail = p.slice(-7)
+    if (!tail.every((x) => /^\d+$/.test(x))) continue
+    const nums = tail.map(Number)
+    const name = p[0]
+    if (!name || name === "Name" || out[name]) continue
+    out[name] = [nums[2], nums[5]]
+  }
+  return out
+}
+
+/** 通过 Shell.run 调 macOS netstat（Python 不可用时兜底） */
+async function readViaShellNetstat(pyRes: RawCounters | null): Promise<RawCounters | null> {
+  const sh: any = (globalThis as any).Shell
+  if (!sh || typeof sh.run !== "function") return null
+  for (const cmd of ["netstat -ibn", "/usr/sbin/netstat -ibn", "netstat -ib"]) {
+    try {
+      const r = await sh.run(cmd, { timeout: 5 })
+      const out = r && typeof r.output === "string" ? r.output : ""
+      const ifs = parseNetstatOutput(out)
+      if (Object.keys(ifs).length > 0) {
+        const names = pyRes && pyRes.names && pyRes.names.length ? pyRes.names : Object.keys(ifs)
+        return { ok: true, ifaces: ifs, names: names.slice(0, 48), via: "netstat", plat: pyRes ? pyRes.plat : undefined }
+      }
+    } catch {}
+  }
+  return null
+}
+
+/**
+ * 采样：优先 Python（ctypes getifaddrs → sysctl → netstat），
+ * 失败或读不到时回退 Shell.run("netstat -ibn")（macOS）。
+ */
 export async function readCounters(): Promise<RawCounters> {
   const py: any = typeof Python !== "undefined" ? Python : (globalThis as any).Python
-  if (!py || typeof py.run !== "function") {
-    throw new Error("此环境没有 Python 运行时（实时采样只能在 Scripting 主 App 里运行）")
+  let pyRes: RawCounters | null = null
+  let pyErr: any = null
+  if (py && typeof py.run === "function") {
+    try {
+      const r = await py.run(PY_SAMPLE_CODE)
+      if (r && typeof r.exitCode === "number" && r.exitCode !== 0) {
+        const tail = String(r.output || "").trim().split(/\r?\n/).slice(-2).join(" / ").slice(0, 240)
+        throw new Error(`Python 退出码 ${r.exitCode}：${tail}`)
+      }
+      const parsed = parseCounterOutput(r ? r.output : "")
+      if (!parsed.ok) throw new Error(parsed.err || "getifaddrs 失败")
+      pyRes = parsed
+      if (Object.keys(parsed.ifaces || {}).length > 0) return parsed
+    } catch (e: any) {
+      pyErr = e
+    }
   }
-  const r = await py.run(PY_SAMPLE_CODE)
-  if (r && typeof r.exitCode === "number" && r.exitCode !== 0) {
-    const tail = String(r.output || "").trim().split(/\r?\n/).slice(-2).join(" / ").slice(0, 240)
-    throw new Error(`Python 退出码 ${r.exitCode}：${tail}`)
-  }
-  const parsed = parseCounterOutput(r ? r.output : "")
-  if (!parsed.ok) throw new Error(parsed.err || "getifaddrs 失败")
-  return parsed
+  const viaShell = await readViaShellNetstat(pyRes)
+  if (viaShell) return viaShell
+  if (pyRes && pyRes.ok) return pyRes
+  if (pyErr) throw pyErr
+  if (pyRes) throw new Error(pyRes.err || "getifaddrs 失败")
+  throw new Error("此环境没有可用的采样方式（需要 Scripting 的 Python 或 Shell 运行时）")
 }
 
 /** 哪些网卡计入「整机流量」 */
@@ -268,14 +358,12 @@ export function selectIfaces(ifaces: Record<string, [number, number]>, selection
   }
 }
 
-/** 32 位计数器差值：处理 4GB 回绕；明显的「重置为 0」按 0 算 */
+/** 32 位计数器差值：处理 4GB 回绕；明显的「重置为 0」按 0 算（64 位计数不回绕） */
 export function wrapDelta(prev: number, cur: number): number {
   if (!Number.isFinite(prev) || !Number.isFinite(cur)) return 0
   if (cur >= prev) return cur - prev
-  // 64 位计数（sysctl）不会在 4GB 回绕：变小只可能是接口重置
   if (prev > 4294967295 || cur > 4294967295) return 0
   const wrapped = cur + 4294967296 - prev
-  // 32 位计数器正常回绕：跨过 4GB 后的小增量（<= 128MB，2 秒采样内不可能更多）；否则视为被系统重置
   return wrapped <= 134217728 ? wrapped : 0
 }
 
@@ -364,7 +452,6 @@ export function linkFromDeviceIfaces(net: any): "wifi" | "cellular" | "none" {
       if (!Array.isArray(arr)) return false
       return arr.some((a: any) => a && !a.isInternal && typeof a.address === "string" && a.address.length > 0)
     }
-    // 有 en0 地址 → 一般 Wi-Fi 已连接（优先）；否则看 pdp_ip*
     if (hasAddr("en0")) return "wifi"
     for (const k of Object.keys(net)) {
       if (/^pdp_ip\d+$/.test(k) && hasAddr(k)) return "cellular"

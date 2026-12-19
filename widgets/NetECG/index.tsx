@@ -222,6 +222,11 @@ function Main() {
 
   // —— 锁屏实时活动 ——
   async function startActivity() {
+    const factory: any = NetEcgLiveActivity
+    if (typeof factory !== "function") {
+      setMessage("当前平台不支持锁屏实时活动（Mac / 旧系统）")
+      return
+    }
     if (!activityRef.current) {
       try {
         const LA: any = (globalThis as any).LiveActivity
@@ -232,7 +237,7 @@ function Main() {
             return
           }
         }
-        activityRef.current = NetEcgLiveActivity()
+        activityRef.current = factory()
       } catch (e: any) {
         setMessage("实时活动初始化失败：" + (e && e.message ? e.message : String(e)))
         return
@@ -459,9 +464,16 @@ function Main() {
     const w = Device && Device.screen ? Device.screen.width : 0
     if (typeof w === "number" && w > 200) screenW = w
   } catch {}
+  let isMac = false
+  try {
+    const sn = (globalThis as any).Device && (globalThis as any).Device.systemName
+    isMac = /mac/i.test(String(sn || ""))
+  } catch {}
   const PAGE_PAD = 16
   const CARD_PAD = 14
-  const innerW = Math.max(200, screenW - PAGE_PAD * 2 - CARD_PAD * 2)
+  // Mac 窗口宽度不定：固定 390pt 居中列，避免卡片拉满整屏 / Canvas 超宽
+  const pageW = isMac ? 390 : screenW
+  const innerW = Math.max(200, pageW - PAGE_PAD * 2 - CARD_PAD * 2)
 
   const s = snap
   const hasSnap = !!s
@@ -502,7 +514,7 @@ function Main() {
   const pillBg = running && !hasError ? C.accentSoft : hasError ? C.redSoft : C.graySoft
   const linkLabel = showSnap
     ? (prefs.demo ? "DEMO" : `${fmtLink(showSnap.link)}${showSnap.ifaceLabel ? " · " + showSnap.ifaceLabel : ""}`)
-    : "Wi‑Fi / 蜂窝"
+    : (isMac ? "Wi‑Fi / 以太网" : "Wi‑Fi / 蜂窝")
   const metaLine = showSnap
     ? `窗口 ${HERO_WINDOW_SEC}s · 采样 ${intervalLabel(showSnap.intervalMs)}s · 更新 ${fmtClock(showSnap.updatedAt)}（${fmtAgo(showSnap.updatedAt, now)}）`
     : "还没有采样。点「开始监测」读取系统网卡的上传 / 下载计数。"
@@ -524,14 +536,15 @@ function Main() {
         scrollContentBackground="hidden"
         background={C.bg}
       >
-        <VStack alignment="leading" spacing={16} padding={{ top: 2, bottom: 40, leading: PAGE_PAD, trailing: PAGE_PAD }} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+        <VStack alignment="center" spacing={0} frame={{ maxWidth: "infinity", alignment: "center" }}>
+        <VStack alignment="leading" spacing={16} padding={{ top: 2, bottom: 40, leading: PAGE_PAD, trailing: PAGE_PAD }} frame={{ width: pageW, alignment: "leading" }}>
 
           {/* —— 顶部标识 —— */}
           <HStack alignment="center" spacing={10} frame={{ maxWidth: "infinity" }}>
             <Image systemName="waveform.path.ecg" imageScale="large" foregroundStyle={C.accent} frame={{ width: 30, height: 30 }} />
             <VStack alignment="leading" spacing={1}>
               <Text font={10} fontWeight="semibold" fontDesign="monospaced" foregroundStyle={C.accentDim} lineLimit={1}>{"NET ECG · 流量心电监护"}</Text>
-              <Text font={12} fontWeight="medium" foregroundStyle={C.muted} lineLimit={1}>{"整机上传 / 下载 · getifaddrs · Loon 桥接"}</Text>
+              <Text font={12} fontWeight="medium" foregroundStyle={C.muted} lineLimit={1}>{isMac ? "整机上传 / 下载 · macOS · Loon 桥接" : "整机上传 / 下载 · getifaddrs · Loon 桥接"}</Text>
             </VStack>
             <Spacer minLength={0} />
             <Text font={10} fontDesign="monospaced" foregroundStyle={C.faint}>{`v${VERSION}`}</Text>
@@ -629,18 +642,22 @@ function Main() {
                 value={prefs.demo}
                 onChanged={(v: boolean) => update({ demo: v })}
               />
-              <ToggleRow
-                title="后台保持"
-                subtitle="静音音频保活，锁屏 / 切后台后继续采样（略耗电）"
-                value={prefs.keepAlive}
-                onChanged={(v: boolean) => update({ keepAlive: v })}
-              />
-              <ToggleRow
-                title="锁屏实时活动"
-                subtitle="在锁屏 / 灵动岛显示实时上下行速度 + 10 秒迷你心电图（需 iOS 16.2+）"
-                value={prefs.liveActivity}
-                onChanged={(v: boolean) => update({ liveActivity: v })}
-              />
+              {!isMac ? (
+                <ToggleRow
+                  title="后台保持"
+                  subtitle="静音音频保活，锁屏 / 切后台后继续采样（略耗电）"
+                  value={prefs.keepAlive}
+                  onChanged={(v: boolean) => update({ keepAlive: v })}
+                />
+              ) : null}
+              {!isMac ? (
+                <ToggleRow
+                  title="锁屏实时活动"
+                  subtitle="在锁屏 / 灵动岛显示实时上下行速度 + 10 秒迷你心电图（需 iOS 16.2+）"
+                  value={prefs.liveActivity}
+                  onChanged={(v: boolean) => update({ liveActivity: v })}
+                />
+              ) : null}
               <ToggleRow
                 title="Loon 本地桥接"
                 subtitle="在本机 127.0.0.1 起一个 HttpServer，供 Loon 插件上报状态 / 读取速度"
@@ -652,7 +669,7 @@ function Main() {
 
               <HStack alignment="center" spacing={10} frame={{ maxWidth: "infinity" }}>
                 <Button title="测试数据源" buttonStyle="borderless" controlSize="small" tint={C.accent} action={() => { void doProbe() }} />
-                <Text font={10} fontDesign="monospaced" foregroundStyle={C.faint} lineLimit={1}>{"读一次 getifaddrs 并显示各网卡累计字节"}</Text>
+                <Text font={10} fontDesign="monospaced" foregroundStyle={C.faint} lineLimit={1}>{isMac ? "读一次网卡计数（getifaddrs / sysctl / netstat）" : "读一次 getifaddrs 并显示各网卡累计字节"}</Text>
                 <Spacer minLength={0} />
               </HStack>
               {probeMsg ? <Text font={10} fontDesign="monospaced" foregroundStyle={probeColor} lineLimit={4}>{probeMsg}</Text> : null}
@@ -761,12 +778,15 @@ function Main() {
               ))}
               <Rectangle fill={C.divider} frame={{ width: innerW, height: 1 }} />
               <Text font={10} fontDesign="monospaced" foregroundStyle={C.faint} lineLimit={4}>
-                {"· 流量 = 整机所有 App 的网卡收发字节（不是只有 Scripting），来自 getifaddrs 的 ifi_ibytes / ifi_obytes，32 位计数器按 4GB 回绕处理。\n· 桌面组件是静态快照：由本页采样时每隔 30 秒请求刷新一次（WidgetKit 会节流）；真正的实时波形看本页或锁屏实时活动。\n· 浅色 / 深色跟随系统；演示数据始终带 DEMO 标记。"}
+                {isMac
+                  ? "· 流量 = 整台 Mac 所有 App 的网卡收发字节，来自 getifaddrs / sysctl / netstat -ibn；32 位计数器按 4GB 回绕处理。\n· Mac 上不显示锁屏实时活动；桌面组件是静态快照，由本页采样时定期请求刷新。真正的实时波形看本页。\n· 浅色 / 深色跟随系统；演示数据始终带 DEMO 标记。"
+                  : "· 流量 = 整机所有 App 的网卡收发字节（不是只有 Scripting），来自 getifaddrs 的 ifi_ibytes / ifi_obytes，32 位计数器按 4GB 回绕处理。\n· 桌面组件是静态快照：由本页采样时每隔 30 秒请求刷新一次（WidgetKit 会节流）；真正的实时波形看本页或锁屏实时活动。\n· 浅色 / 深色跟随系统；演示数据始终带 DEMO 标记。"}
               </Text>
               <Text font={10} fontDesign="monospaced" foregroundStyle={C.faint}>{`NetECG v${VERSION} · getifaddrs + ECG + Loon bridge`}</Text>
             </Card>
           </VStack>
 
+        </VStack>
         </VStack>
       </ScrollView>
     </NavigationStack>

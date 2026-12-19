@@ -1,6 +1,6 @@
 // NetECG · 类型与常量
 
-export const VERSION = "0.1.1"
+export const VERSION = "0.1.2"
 export const APP_NAME = "NetECG"
 
 export const K_SNAPSHOT = "netecg.snapshot.v1"

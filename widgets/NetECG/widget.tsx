@@ -5,7 +5,7 @@
 //
 // 三尺寸：small 155×155 / medium 329×155 / large 329×345（以 Widget.displaySize 为准）
 
-import { Canvas, EnvironmentValuesReader, HStack, Image, Rectangle, RoundedRectangle, Spacer, Text, VStack, Widget } from "scripting"
+import { Canvas, EnvironmentValuesReader, HStack, Image, Rectangle, Spacer, Text, VStack, Widget } from "scripting"
 // Device / Storage 是 Scripting 全局对象
 declare const Device: { colorScheme?: "light" | "dark" }
 
@@ -171,7 +171,7 @@ function SmallWidget({ v, ww, hh }: { v: ViewData; ww: number; hh: number }) {
   const s = v.snap
   if (!s) {
     return (
-      <VStack spacing={0} padding={{ horizontal: 10, vertical: 10 }} frame={{ width: ww, height: hh, alignment: "center" }} widgetBackground={DYN.bg}>
+      <VStack spacing={0} padding={{ horizontal: 10, vertical: 10 }} frame={{ width: ww, height: hh, alignment: "center" }} >
         <EmptyView fam="small" />
       </VStack>
     )
@@ -182,7 +182,7 @@ function SmallWidget({ v, ww, hh }: { v: ViewData; ww: number; hh: number }) {
   const uSize = fitFont(upText, innerW - 46, [14, 12, 11, 10])
   const waveH = Math.max(36, Math.min(56, Math.round(hh * 0.30)))
   return (
-    <VStack spacing={0} padding={{ horizontal: padX, vertical: 11 }} frame={{ width: ww, height: hh, alignment: "leading" }} widgetBackground={DYN.bg}>
+    <VStack spacing={0} padding={{ horizontal: padX, vertical: 11 }} frame={{ width: ww, height: hh, alignment: "leading" }} >
       <HStack alignment="center" spacing={4} frame={{ width: innerW, height: 13 }}>
         <Text font={9} fontWeight="bold" fontDesign="monospaced" foregroundStyle={DYN.down} lineLimit={1}>{"NET ECG"}</Text>
         {v.demo ? <Text font={8} fontWeight="bold" fontDesign="monospaced" foregroundStyle={DYN.amber} lineLimit={1}>{"DEMO"}</Text> : null}
@@ -218,7 +218,7 @@ function MediumWidget({ v, ww, hh }: { v: ViewData; ww: number; hh: number }) {
   const s = v.snap
   if (!s) {
     return (
-      <VStack spacing={0} padding={{ horizontal: 14, vertical: 12 }} frame={{ width: ww, height: hh, alignment: "center" }} widgetBackground={DYN.bg}>
+      <VStack spacing={0} padding={{ horizontal: 14, vertical: 12 }} frame={{ width: ww, height: hh, alignment: "center" }} >
         <EmptyView fam="medium" />
       </VStack>
     )
@@ -232,7 +232,7 @@ function MediumWidget({ v, ww, hh }: { v: ViewData; ww: number; hh: number }) {
   const dSize = fitFont(downText, leftW, [25, 22, 19, 16, 14])
   const uSize = fitFont(upText, leftW, [17, 15, 13, 12, 11])
   return (
-    <VStack spacing={0} padding={{ horizontal: padX, vertical: padY }} frame={{ width: ww, height: hh, alignment: "leading" }} widgetBackground={DYN.bg}>
+    <VStack spacing={0} padding={{ horizontal: padX, vertical: padY }} frame={{ width: ww, height: hh, alignment: "leading" }} >
       <HStack alignment="center" spacing={5} frame={{ width: innerW, height: 13 }}>
         <Text font={9} fontWeight="bold" fontDesign="monospaced" foregroundStyle={DYN.down} lineLimit={1}>{"NET ECG"}</Text>
         <Text font={9} fontWeight="medium" foregroundStyle={DYN.muted} lineLimit={1}>{"流量心电"}</Text>
@@ -278,7 +278,7 @@ function LargeWidget({ v, ww, hh }: { v: ViewData; ww: number; hh: number }) {
   const s = v.snap
   if (!s) {
     return (
-      <VStack spacing={0} padding={{ horizontal: 16, vertical: 16 }} frame={{ width: ww, height: hh, alignment: "center" }} widgetBackground={DYN.bg}>
+      <VStack spacing={0} padding={{ horizontal: 16, vertical: 16 }} frame={{ width: ww, height: hh, alignment: "center" }} >
         <EmptyView fam="large" />
       </VStack>
     )
@@ -290,7 +290,7 @@ function LargeWidget({ v, ww, hh }: { v: ViewData; ww: number; hh: number }) {
   const uSize = fitFont(upText, 116, [25, 22, 19, 16, 14])
   const totalText = fmtBytes(s.totalDown + s.totalUp)
   return (
-    <VStack spacing={0} padding={{ horizontal: padX, vertical: padY }} frame={{ width: ww, height: hh, alignment: "leading" }} widgetBackground={DYN.bg}>
+    <VStack spacing={0} padding={{ horizontal: padX, vertical: padY }} frame={{ width: ww, height: hh, alignment: "leading" }} >
       {/* 顶栏 */}
       <HStack alignment="center" spacing={6} frame={{ width: innerW, height: 14 }}>
         <Image systemName="waveform.path.ecg" foregroundStyle={DYN.down} frame={{ width: 14, height: 14 }} />
@@ -324,7 +324,6 @@ function LargeWidget({ v, ww, hh }: { v: ViewData; ww: number; hh: number }) {
       <Canvas
         frame={{ width: innerW, height: waveH }}
         clipShape={{ type: "rect", cornerRadius: 12 }}
-        overlay={<RoundedRectangle cornerRadius={12} stroke={{ shapeStyle: DYN.border, strokeStyle: { lineWidth: 1 } }} />}
         draw={drawFor(v)}
       />
 
@@ -385,7 +384,7 @@ function WidgetBody({ scheme }: { scheme: Scheme }) {
       : <LargeWidget v={v} ww={ww} hh={hh} />
   // widgetURL 挂在最外层（Link 会覆盖 widgetURL，所以不包 Link）
   return (
-    <VStack spacing={0} frame={{ width: ww, height: hh, alignment: "topLeading" }} widgetURL={url}>
+    <VStack spacing={0} frame={{ width: ww, height: hh, alignment: "topLeading" }} widgetBackground={DYN.bg} widgetURL={url}>
       {body}
     </VStack>
   )
@@ -394,8 +393,23 @@ function WidgetBody({ scheme }: { scheme: Scheme }) {
 function NetEcgWidget() {
   return (
     <EnvironmentValuesReader keys={["colorScheme"]}>
-      {(env: any) => <WidgetBody scheme={env && env.colorScheme === "light" ? "light" : "dark"} />}
+      {(env: any) => {
+        try {
+          return <WidgetBody scheme={env && env.colorScheme === "light" ? "light" : "dark"} />
+        } catch (e) {
+          try { return <WidgetBody scheme={legacyScheme()} /> } catch (e2) { return <Text font={12} fontWeight="bold">{"NetECG"}</Text> }
+        }
+      }}
     </EnvironmentValuesReader>
+  )
+}
+
+function ErrorWidget({ message }: { message: string }) {
+  return (
+    <VStack spacing={4} padding={10} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "center" }} widgetBackground={DYN.bg}>
+      <Text font={13} fontWeight="bold" fontDesign="monospaced" foregroundStyle={DYN.down} lineLimit={1}>{"NetECG"}</Text>
+      <Text font={10} foregroundStyle={DYN.muted} lineLimit={4} multilineTextAlignment="center">{message}</Text>
+    </VStack>
   )
 }
 
@@ -416,6 +430,11 @@ try {
     try { console.error("NetECG widget fallback failed:", e2) } catch {}
     try {
       Widget.present(<WidgetBody scheme={legacyScheme()} />)
-    } catch {}
+    } catch (e3) {
+      try {
+        const msg = e3 && (e3 as any).message ? String((e3 as any).message) : String(e3)
+        Widget.present(<ErrorWidget message={"组件渲染失败：" + msg.slice(0, 120)} />)
+      } catch {}
+    }
   }
 }
