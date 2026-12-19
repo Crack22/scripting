@@ -64,6 +64,7 @@ const DYN = {
   card: { light: "rgba(0,0,0,0.04)", dark: "rgba(255,255,255,0.06)" },
   border: { light: "rgba(0,166,90,0.20)", dark: "rgba(61,255,176,0.16)" },
   amber: { light: "#B45309", dark: "#FFC53D" },
+  red: { light: "#C22F35", dark: "#FF6559" },
 } as const
 
 const FAMILY_WINDOW: Record<Family, { sec: number; beats: number }> = {
@@ -118,8 +119,8 @@ function buildViewData(fam: Family, scheme: Scheme, snap0: Snapshot | null, now:
   const live = !!snap.running && !stale && !snap.error
   const paused = !snap.running
   const demo = snap.source === "demo"
-  const statusText = live ? "● LIVE" : paused ? "○ PAUSED" : stale ? "○ STALE" : "○ WAIT"
-  const statusInk = live ? DYN.down : stale ? DYN.amber : DYN.faint
+  const statusText = snap.error ? "● ERR" : live ? "● LIVE" : paused ? "○ PAUSED" : stale ? "○ STALE" : "○ WAIT"
+  const statusInk = snap.error ? DYN.red : live ? DYN.down : stale ? DYN.amber : DYN.faint
   // 以快照自身的时间作为窗口右端：组件显示的是「上次采样那一段」的波形
   const endT = snap.updatedAt || now
   const windowMs = window.sec * 1000
