@@ -31,8 +31,8 @@ NetECG/
 │   ├── store.ts       Storage 读写 / 快照校验
 │   └── bridge.ts      Loon 本地桥接（HttpServer）
 ├── loon/
-│   ├── NetECG.plugin        Loon 插件（3.5.1(983)+ 新 Script 语法）
-│   └── netecg-bridge.js     Loon 桥接脚本（cron / network-changed）
+│   ├── NetECG.plugin        Loon 插件（cron 每 15 秒 + network-changed）
+│   └── netecg-bridge.js     Loon 桥接脚本（兼容对象参数与旧语法字符串参数）
 └── README.md
 ```
 
@@ -104,7 +104,9 @@ Scripting 的 `Device.networkInterfaces()` 只给 IP 地址，**没有流量计�
 
 ### 安装
 
-1. 在 Loon 中导入 `loon/NetECG.plugin`（或添加远程插件 URL），启用。
+1. 在 Loon 中导入 `loon/NetECG.plugin`，或从 Loon 插件仓库安装：
+   `https://raw.githubusercontent.com/Crack22/loon-plugins/main/loon-netecg/NetECG.plugin`
+   （web 跳转：`https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Floon-plugins%2Fmain%2Floon-netecg%2FNetECG.plugin` ），启用。
 2. 打开 NetECG 主页面（「Loon 本地桥接」保持开启），本页会显示「本地桥接 · 127.0.0.1:18960 · 运行中」。
 3. 约 15 秒内本页 Loon 卡片会变成「Loon 在线 · 分流 · 节点选择 · 香港 01」；组件大号也会显示。
 

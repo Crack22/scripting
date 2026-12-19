@@ -10,12 +10,48 @@
 //   script_name Scripting 里 NetECG 脚本的名字（通知点击跳转用），默认 "NetECG"
 
 (function () {
-  var arg = (typeof $argument === "object" && $argument) ? $argument : {};
-  var port = parseInt(arg.port, 10);
+  // $argument 支持三种写法：
+  //   对象             { port: 18960, threshold: 0, script_name: "NetECG" }（新语法插件对象参数）
+  //   字符串 query     "port=18960&threshold=0&script_name=NetECG"（旧语法 argument="..."）
+  //   JSON 字符串      '{"port":18960,...}'
+  function parseArgs(raw) {
+    if (raw && typeof raw === "object") return raw;
+    var out = {};
+    if (typeof raw !== "string") return out;
+    var s = raw.trim();
+    if (!s) return out;
+    if (s.charAt(0) === "{") {
+      try {
+        var obj = JSON.parse(s);
+        if (obj && typeof obj === "object") return obj;
+      } catch (e) {}
+    }
+    var parts = s.split(/[&;,\n]/);
+    for (var i = 0; i < parts.length; i++) {
+      var kv = parts[i];
+      var p = kv.indexOf("=");
+      if (p <= 0) continue;
+      var k = kv.slice(0, p).trim();
+      var v = kv.slice(p + 1).trim();
+      if (v.length >= 2 && ((v.charAt(0) === '"' && v.charAt(v.length - 1) === '"') || (v.charAt(0) === "'" && v.charAt(v.length - 1) === "'"))) {
+        v = v.slice(1, -1);
+      }
+      out[k] = v;
+    }
+    return out;
+  }
+  // 未替换的 {port} 这类占位符按「没填」处理
+  function clean(v) {
+    var s = (v === undefined || v === null) ? "" : String(v).trim();
+    if (!s || (s.charAt(0) === "{" && s.charAt(s.length - 1) === "}")) return "";
+    return s;
+  }
+  var arg = parseArgs(typeof $argument !== "undefined" ? $argument : null);
+  var port = parseInt(clean(arg.port), 10);
   if (!(port >= 1024 && port <= 65535)) port = 18960;
-  var threshold = parseFloat(arg.threshold);
+  var threshold = parseFloat(clean(arg.threshold));
   if (!(threshold > 0)) threshold = 0;
-  var scriptName = arg.script_name ? String(arg.script_name) : "NetECG";
+  var scriptName = clean(arg.script_name) || "NetECG";
   var base = "http://127.0.0.1:" + port;
 
   function pad2(n) { return n < 10 ? "0" + n : "" + n; }

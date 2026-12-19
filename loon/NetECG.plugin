@@ -1,29 +1,16 @@
-#!name = NetECG 流量心电图 · Loon 桥接
-#!desc = 每 15 秒把 Loon 的运行模式 / 策略组 / 选中节点上报给 Scripting 的 NetECG 页面（本地 127.0.0.1:18960），并把实时上下行速度带回来用于高速提醒。需要 Scripting 里 NetECG 脚本页面保持运行。
-#!author = 許諾
-#!homepage = https://crack22.github.io/scripting/netecg/
-#!icon = https://crack22.github.io/scripting/icons/netecg.svg
-#!date = 2026-12-19
-#!tag = 工具,监测
-#!type = normal
-#!loon_version = 3.5.1(983)
-#!system = iOS,iPadOS
+#!name=NetECG 流量心电图 · Loon 桥接
+#!desc=每 15 秒把 Loon 的运行模式 / 策略组 / 选中节点上报给 Scripting 的 NetECG 页面（本地 127.0.0.1:18960），并把实时上下行速度带回来用于高速提醒。需要 Scripting 里 NetECG 脚本页面保持运行。配套 Scripting 组件：github.com/Crack22/scripting/tree/main/widgets/NetECG
+#!author=許諾
+#!icon=https://crack22.github.io/scripting/icons/netecg.svg
+#!homepage=https://github.com/Crack22/loon-plugins
+#!tag=工具,监测
+#!system=ios
 
 [Argument]
-port = input,"18960",type=number,tag=NetECG 桥接端口,desc=要和 Scripting 里 NetECG 页面「LOON 桥接端口」一致，默认 18960
-threshold = input,"0",type=number,tag=高速提醒阈值（KB/s）,desc=上下行合计超过此值（KB/s）时发通知，0 = 不提醒；同一提醒 30 秒内只发一次
-script_name = input,"NetECG",type=string,tag=Scripting 脚本名,desc=点通知时跳转的 Scripting 脚本名字，默认 NetECG
-
-[General]
-
-[Rule]
-
-[Rewrite]
-
-[Host]
-
-[Mitm]
+port = input,18960,type=number,tag=NetECG 桥接端口,desc=要和 Scripting 里 NetECG 页面「LOON 桥接端口」一致，默认 18960
+threshold = input,0,type=number,tag=高速提醒阈值（KB/s）,desc=上下行合计超过此值（KB/s）时发通知，0 = 不提醒；同一提醒 30 秒内只发一次
+script_name = input,NetECG,type=string,tag=Scripting 脚本名,desc=点通知时跳转的 Scripting 脚本名字，默认 NetECG
 
 [Script]
-cron "*/15 * * * * *" then script("https://raw.githubusercontent.com/Crack22/scripting/main/loon/netecg-bridge.js", {${port}, ${threshold}, ${script_name}}) with tag="NetECG 状态上报", timeout=8, enable=true
-network-changed then script("https://raw.githubusercontent.com/Crack22/scripting/main/loon/netecg-bridge.js", {${port}, ${threshold}, ${script_name}}) with tag="NetECG 网络变化上报", timeout=8, enable=true
+cron "*/15 * * * * *" script-path=https://raw.githubusercontent.com/Crack22/loon-plugins/main/loon-netecg/netecg-bridge.js, argument="port={port}&threshold={threshold}&script_name={script_name}", img-url=https://crack22.github.io/scripting/icons/netecg.svg, tag=NetECG 状态上报, timeout=8, enable=true
+network-changed script-path=https://raw.githubusercontent.com/Crack22/loon-plugins/main/loon-netecg/netecg-bridge.js, argument="port={port}&threshold={threshold}&script_name={script_name}", img-url=https://crack22.github.io/scripting/icons/netecg.svg, tag=NetECG 网络变化上报, timeout=8, enable=true
