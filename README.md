@@ -44,6 +44,12 @@
 
 **[一键导入][ne-import]**　[官网][ne-site]　[下载 ZIP][ne-zip]　[源码](widgets/NetECG/)
 
+## <img src="docs/icons/tickertape.svg" width="24" height="24" alt=""> TickerTape
+
+证券行情 LED 屏：A股/港股/美股自选行情，小号大数字、中号 3 标的、大号指数条+6 标的。深色 LED 大屏 / 浅色纸质交割单，红涨绿跌可切，简/繁/英/日四语言。
+
+**[一键导入][tt-import]**　[下载 ZIP][tt-zip]　[源码](widgets/TickerTape/)
+
 ---
 
 <details>
@@ -58,6 +64,7 @@
    - **StatusMetro**：点右上角「刷新」同步一次（首次进入没有快照会自动同步）。组件只显示上次同步的快照，数据来自各家 statuspage.io 公开接口，无需 key。
    - **TrainBoard**：填出发站 / 到达站 / 日期（如「北京南」「上海虹桥」或电报码 VNP / AOH），点「同步余票」。组件只显示上次同步的快照，数据来自 12306 公开余票接口，不登录、不查个人信息、不下单。
    - **NetECG**：点「开始监测」即可（内置 Python 读 getifaddrs 网卡计数，统计整机流量，无需 VPN / 授权）；组件显示最后快照，实时看主页面或打开「锁屏实时活动」。Loon 联动可选：从 [loon-plugins](https://github.com/Crack22/loon-plugins/tree/main/loon-netecg) 导入 `loon-netecg/NetECG.plugin` 并保持页面打开；页面里可选要跟随的 Loon 策略组（全球策略 / 节点选择 / 油管视频…），切换节点后 15 秒内页面和大号组件跟着变。
+   - **TickerTape**：打开脚本点「刷新行情」同步一次（首次进入无快照会自动同步），自选代码 6 位自动识别沪深、4–5 位港股、字母美股。组件只显示上次同步的快照，数据来自东方财富公开接口，无需 key。行情有延时，仅供看盘，不构成投资建议。
 3. 长按主屏幕空白处，添加 Scripting 小组件。长按组件，选「编辑小组件」，指定刚导入的脚本。
 
 </details>
@@ -90,3 +97,5 @@
 [ne-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FNetECG-latest.zip%22%5D
 [ne-site]: https://crack22.github.io/scripting/netecg/
 [ne-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/NetECG-latest.zip
+[tt-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FTickerTape-latest.zip%22%5D
+[tt-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/TickerTape-latest.zip
