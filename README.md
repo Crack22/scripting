@@ -44,6 +44,12 @@
 
 **[一键导入][ne-import]**　[官网][ne-site]　[下载 ZIP][ne-zip]　[源码](widgets/NetECG/)
 
+## <img src="docs/icons/skydeck.svg" width="24" height="24" alt=""> SkyDeck
+
+天象台：月相盘、日出日落与晨昏暮光、今晚云量与可解释的观星指数。天文全部本地计算、离线可用，只有云量走 Open-Meteo 免费接口。三尺寸，深蓝星盘 / 纸质天文历双主题，简／繁／英／日四语言。
+
+**[一键导入][sd-import]**　[下载 ZIP][sd-zip]　[源码](widgets/SkyDeck/)
+
 ---
 
 <details>
@@ -58,6 +64,7 @@
    - **StatusMetro**：点右上角「刷新」同步一次（首次进入没有快照会自动同步）。组件只显示上次同步的快照，数据来自各家 statuspage.io 公开接口，无需 key。
    - **TrainBoard**：填出发站 / 到达站 / 日期（如「北京南」「上海虹桥」或电报码 VNP / AOH），点「同步余票」。组件只显示上次同步的快照，数据来自 12306 公开余票接口，不登录、不查个人信息、不下单。
    - **NetECG**：点「开始监测」即可（内置 Python 读 getifaddrs 网卡计数，统计整机流量，无需 VPN / 授权）；组件显示最后快照，实时看主页面或打开「锁屏实时活动」。Loon 联动可选：从 [loon-plugins](https://github.com/Crack22/loon-plugins/tree/main/loon-netecg) 导入 `loon-netecg/NetECG.plugin` 并保持页面打开；页面里可选要跟随的 Loon 策略组（全球策略 / 节点选择 / 油管视频…），切换节点后 15 秒内页面和大号组件跟着变。
+   - **SkyDeck**：搜城市名选候选，或直接填经纬度（没设置默认北京），点「刷新今晚云量」同步一次。天文（月相/日出日落）本地计算、离线可用，组件只显示上次同步的云量快照。
 3. 长按主屏幕空白处，添加 Scripting 小组件。长按组件，选「编辑小组件」，指定刚导入的脚本。
 
 </details>
@@ -90,3 +97,5 @@
 [ne-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FNetECG-latest.zip%22%5D
 [ne-site]: https://crack22.github.io/scripting/netecg/
 [ne-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/NetECG-latest.zip
+[sd-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FSkyDeck-latest.zip%22%5D
+[sd-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/SkyDeck-latest.zip
