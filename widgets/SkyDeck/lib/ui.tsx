@@ -1,0 +1,260 @@
+// SkyDeck · 主脚本 UI（index.tsx 用）
+// 今日天象摘要 → 位置设置（城市搜索 / 经纬度）→ 云量刷新 → 指数解释 → 示意预览。
+// 网络只在这里触发（经 geo.ts / cloud.ts），组件只读快照。
+
+import {
+  Button, Canvas, HStack, List, NavigationStack, Picker, Section, Spacer, Text, TextField,
+  useEffect, useState,
+} from "scripting";
+import { formatMinutes, formatDayLength } from "./astro";
+import { buildModel, makeDemoSnapshot, type Place, type Snapshot } from "./model";
+import { loadPrefs, savePrefs, loadSnapshot, saveSnapshot, effectivePlace, type Prefs } from "./store";
+import { syncCloud } from "./sync";
+import { searchCity, parseLatLonInput } from "./geo";
+import { drawSmall, drawMedium, drawLarge, REF_SIZE } from "./skydeck";
+import { dictFor, gradeName, resolveLocale, normalizeLangPref, LOCALE_NAMES, type Locale } from "./i18n";
+import { palette } from "./palette";
+import type { Ctx2D } from "./drawkit";
+
+export function resolveScheme(): "light" | "dark" {
+  return (Device as any).colorScheme === "light" ? "light" : "dark";
+}
+
+function deviceTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai";
+  } catch {
+    return "Asia/Shanghai";
+  }
+}
+
+export interface HomeProps {
+  /** 进入时自动刷新云量（默认 true，快照过期或无云量时） */
+  autoSync?: boolean;
+}
+
+export function HomeView(props: HomeProps) {
+  const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
+  const [snap, setSnap] = useState<Snapshot | null>(() => loadSnapshot());
+  const [busy, setBusy] = useState(false);
+  const [statusLine, setStatusLine] = useState("");
+  const [cityInput, setCityInput] = useState("");
+  const [candidates, setCandidates] = useState<Place[]>([]);
+  const [latLonInput, setLatLonInput] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const [showPreview, setShowPreview] = useState(false);
+
+  const lang: Locale = resolveLocale(prefs.lang);
+  const d = dictFor(lang);
+  const scheme = resolveScheme();
+  const p = palette(scheme);
+  const { place, isDefault } = effectivePlace(prefs);
+  const model = buildModel(snap, place, isDefault, now);
+
+  async function doSync(forPlace: Place, silent = false) {
+    if (busy) return;
+    setBusy(true);
+    if (!silent) setStatusLine(d.refreshing);
+    try {
+      const res = await syncCloud(fetch as any, forPlace, loadSnapshot(), Date.now());
+      saveSnapshot(res.snapshot);
+      setSnap(res.snapshot);
+      setNow(Date.now());
+      setStatusLine(res.ok ? d.refreshed : d.refreshFailed(res.error ?? ""));
+      try { (Widget as any).reloadAll?.(); } catch { /* ignore */ }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    const s = loadSnapshot();
+    const n = Date.now();
+    setNow(n);
+    const stale = !s || !s.cloud || n - s.fetchedAt > 3 * 60 * 60 * 1000;
+    if (props.autoSync !== false && stale) void doSync(effectivePlace(loadPrefs()).place, true);
+  }, []);
+
+  const updatePrefs = (next: Prefs) => {
+    setPrefs(next);
+    savePrefs(next);
+  };
+
+  async function doSearch() {
+    if (busy || !cityInput.trim()) return;
+    setBusy(true);
+    setStatusLine(d.searching);
+    try {
+      const found = await searchCity(fetch as any, cityInput, lang);
+      setCandidates(found);
+      setStatusLine(found.length ? "" : d.cityNotFound);
+    } catch (e: any) {
+      setCandidates([]);
+      setStatusLine(d.refreshFailed(String(e?.message ?? e ?? "error")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function choosePlace(next: Place) {
+    const nextPrefs = { ...prefs, place: next };
+    updatePrefs(nextPrefs);
+    setCandidates([]);
+    setCityInput("");
+    void doSync(next);
+  }
+
+  function useLatLon() {
+    const parsed = parseLatLonInput(latLonInput);
+    if (!parsed) {
+      setStatusLine(d.latLonInvalid);
+      return;
+    }
+    choosePlace({
+      name: `${parsed.lat.toFixed(4)}, ${parsed.lon.toFixed(4)}`,
+      lat: parsed.lat,
+      lon: parsed.lon,
+      timezone: deviceTimezone(),
+    });
+    setLatLonInput("");
+  }
+
+  if (showPreview) {
+    return <PreviewPage now={now} lang={lang} scheme={scheme} onBack={() => setShowPreview(false)} />;
+  }
+
+  const sun = model.sun;
+  const todayRows: [string, string][] = [
+    [d.sunrise, sun.polar ? (sun.polar === "day" ? d.polarDay : d.polarNight) : formatMinutes(sun.sunriseMin)],
+    [d.sunset, sun.polar ? (sun.polar === "day" ? d.polarDay : d.polarNight) : formatMinutes(sun.sunsetMin)],
+    [d.civilDawn, formatMinutes(sun.civilDawnMin)],
+    [d.civilDusk, formatMinutes(sun.civilDuskMin)],
+    [d.goldenHour, sun.polar ? "--:--" : `${formatMinutes(sun.goldenEveningStartMin)}–${formatMinutes(sun.sunsetMin)}`],
+    [d.dayLength, formatDayLength(sun.dayLengthMin)],
+    [d.solarNoon, formatMinutes(sun.solarNoonMin)],
+    [
+      d.moonNames[model.moon.phaseIndex] ?? "",
+      `${d.illumination} ${Math.round(model.moon.illumination * 100)}% · ${d.moonAge(model.moon.ageDays.toFixed(1))}`,
+    ],
+    [
+      d.stargazing,
+      model.tonight.avgCloud != null && !model.cloudOffline
+        ? `${gradeName(model.grade, d)} · ${d.tonightCloud} ${d.avgCloud(Math.round(model.tonight.avgCloud))}`
+        : gradeName(model.grade, d),
+    ],
+  ];
+
+  const langPicker = (
+    <Picker
+      key="lang"
+      title={d.language}
+      value={prefs.lang}
+      onChanged={(v: string) => updatePrefs({ ...prefs, lang: normalizeLangPref(v) })}
+      pickerStyle="menu"
+    >
+      <Text tag="auto">{d.langAuto}</Text>
+      <Text tag="zh-Hans">{LOCALE_NAMES["zh-Hans"]}</Text>
+      <Text tag="zh-Hant">{LOCALE_NAMES["zh-Hant"]}</Text>
+      <Text tag="en">{LOCALE_NAMES.en}</Text>
+      <Text tag="ja">{LOCALE_NAMES.ja}</Text>
+    </Picker>
+  );
+
+  return (
+    <NavigationStack>
+      <List
+        navigationTitle="SkyDeck"
+        navigationBarTitleDisplayMode="inline"
+        listStyle="insetGroup"
+        toolbar={{
+          topBarTrailing: [
+            <Button key="r" title={busy ? d.refreshing : d.refresh} disabled={busy} action={() => void doSync(place)} />,
+          ],
+        }}
+      >
+        <Section title={d.todaySection}>
+          {todayRows.map(([label, value]) => (
+            <HStack key={label} spacing={8}>
+              <Text font={15}>{label}</Text>
+              <Spacer />
+              <Text font={15} fontWeight="semibold" foregroundStyle={p.textDim}>{value}</Text>
+            </HStack>
+          ))}
+          {model.tonight.maxPrecipProb != null && !model.cloudOffline ? (
+            <Text font={12} foregroundStyle={p.textFaint}>{d.precipProb(Math.round(model.tonight.maxPrecipProb))}</Text>
+          ) : null}
+          {!snap?.cloud ? <Text font={12} foregroundStyle={p.textFaint}>{d.noCloudHint}</Text> : null}
+          {statusLine ? <Text font={12} foregroundStyle={p.textDim}>{statusLine}</Text> : null}
+          <Button title={d.refreshCloud} disabled={busy} action={() => void doSync(place)} />
+          <Button title={d.previewWidget} action={() => setShowPreview(true)} />
+        </Section>
+
+        <Section title={d.placeSection}>
+          <Text font={12} foregroundStyle={p.textDim}>
+            {d.currentPlace(place.name, place.lat.toFixed(4), place.lon.toFixed(4), place.timezone)}
+            {isDefault ? ` · ${d.defaultPlaceHint}` : ""}
+          </Text>
+          <TextField title="" value={cityInput} onChanged={setCityInput} prompt={d.cityPlaceholder} />
+          <Button title={busy ? d.searching : d.searchCity} disabled={busy} action={() => void doSearch()} />
+          {candidates.map((c, i) => (
+            <Button
+              key={`${c.lat},${c.lon},${i}`}
+              title={`${c.name} · ${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}`}
+              action={() => choosePlace(c)}
+            />
+          ))}
+          <TextField title="" value={latLonInput} onChanged={setLatLonInput} prompt={d.latLonPlaceholder} />
+          <Button title={d.useLatLon} disabled={busy} action={useLatLon} />
+        </Section>
+
+        <Section title={d.gradeRuleTitle}>
+          <Text font={12} foregroundStyle={p.textDim}>{d.gradeRuleText}</Text>
+        </Section>
+
+        <Section title={d.settingsSection}>
+          {langPicker}
+        </Section>
+
+        <Section title={d.about}>
+          <Text font={12} foregroundStyle={p.textFaint}>{d.aboutText}</Text>
+        </Section>
+      </List>
+    </NavigationStack>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 示意预览（假云量，不写 Storage）
+// ---------------------------------------------------------------------------
+
+export function PreviewPage(props: { now: number; lang: Locale; scheme: "light" | "dark"; onBack: () => void }) {
+  const { now, lang, scheme, onBack } = props;
+  const d = dictFor(lang);
+  const p = palette(scheme);
+  const demo = makeDemoSnapshot(now);
+  const model = buildModel(demo, demo.place, false, now);
+
+  const drawSmallFn = (ctx: Ctx2D, s: { width: number; height: number }) => { try { drawSmall(ctx, s, model, scheme, d, true); } catch { /* ignore */ } };
+  const drawMediumFn = (ctx: Ctx2D, s: { width: number; height: number }) => { try { drawMedium(ctx, s, model, scheme, d, true); } catch { /* ignore */ } };
+  const drawLargeFn = (ctx: Ctx2D, s: { width: number; height: number }) => { try { drawLarge(ctx, s, model, scheme, d, true); } catch { /* ignore */ } };
+
+  return (
+    <NavigationStack>
+      <List navigationTitle={d.previewTitle} navigationBarTitleDisplayMode="inline" listStyle="insetGroup">
+        <Section title={d.sectionSmall}>
+          <Canvas frame={{ width: REF_SIZE.small.width, height: REF_SIZE.small.height }} draw={drawSmallFn} />
+        </Section>
+        <Section title={d.sectionMedium}>
+          <Canvas frame={{ width: REF_SIZE.medium.width, height: REF_SIZE.medium.height }} draw={drawMediumFn} />
+        </Section>
+        <Section title={d.sectionLarge}>
+          <Canvas frame={{ width: REF_SIZE.large.width, height: REF_SIZE.large.height }} draw={drawLargeFn} />
+        </Section>
+        <Section>
+          <Text font={12} foregroundStyle={p.textFaint}>{d.demoNote}</Text>
+          <Button title={d.back} action={onBack} />
+        </Section>
+      </List>
+    </NavigationStack>
+  );
+}
