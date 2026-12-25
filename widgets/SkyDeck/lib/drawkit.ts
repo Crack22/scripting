@@ -249,8 +249,17 @@ function clampDisc(x: number, y: number, maxR = 0.985): [number, number] {
   return [(x / d) * maxR, (y / d) * maxR];
 }
 
-/** 不规则暗斑：椭圆多边形 + 确定性抖动，顶点钳制在盘内 */
-function mariaBlob(ctx: Ctx2D, cx: number, cy: number, r: number, f: MoonFeature, seedBase: number): void {
+/**
+ * 小盘径纹理对比增强系数（0.2.2）：小号 r=27 时月海 alpha 0.34 在真机小尺寸下
+ * 几乎看不出（用户反馈中/大号生效、小号没生效）。r<=30 时整体加深约 1.65 倍，
+ * 中号 r=32 / 大号 r=31 保持 0.2.1 浓度不变。
+ */
+export function moonTextureBoost(r: number): number {
+  return r <= 30 ? 1.65 : 1;
+}
+
+/** 不规则暗斑：椭圆多边形 + 确定性抖动，顶点钳制在盘内；edgeAlpha>0 时描边让边缘更实 */
+function mariaBlob(ctx: Ctx2D, cx: number, cy: number, r: number, f: MoonFeature, seedBase: number, edgeAlpha = 0): void {
   const steps = 22;
   const rot = f.rot ?? 0;
   ctx.beginPath();
@@ -271,6 +280,12 @@ function mariaBlob(ctx: Ctx2D, cx: number, cy: number, r: number, f: MoonFeature
   }
   ctx.closePath();
   ctx.fill();
+  if (edgeAlpha > 0) {
+    ctx.globalAlpha = Math.min(1, edgeAlpha);
+    ctx.lineWidth = Math.max(0.8, r * 0.035);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 }
 
 /** 月面纹理层：月海 + 环形山 + 第谷辐射纹。alphaScale 控制整体浓淡（地球反照用小值） */
@@ -283,19 +298,24 @@ function drawMoonTexture(
   alphaScale: number,
 ): void {
   const dense = r >= 23; // 小号 27pt 全细节，更小只留月海与大环形山避免糊成一团
+  const boost = moonTextureBoost(r);
+  const small = boost > 1;
+  // 地球反照（alphaScale 很小）只轻微增强，仍保持极淡
+  const aScale = alphaScale < 0.5 ? alphaScale * (small ? 1.4 : 1) : alphaScale * boost;
   ctx.save();
-  // 月海：主斑 + 偏移小斑叠加，边缘不规则
+  // 月海：主斑 + 偏移小斑叠加，边缘不规则；小盘径加深并描边让边缘更实
   MOON_MARIA.forEach((f, i) => {
-    ctx.fillStyle = withAlpha(detail.maria, alphaScale);
-    mariaBlob(ctx, cx, cy, r, f, i * 1.93 + 0.7);
-    ctx.fillStyle = withAlpha(detail.maria, alphaScale * 0.35);
+    ctx.fillStyle = withAlpha(detail.maria, aScale);
+    ctx.strokeStyle = withAlpha(detail.maria, aScale);
+    mariaBlob(ctx, cx, cy, r, f, i * 1.93 + 0.7, small ? aScale * 0.4 : 0);
+    ctx.fillStyle = withAlpha(detail.maria, aScale * (small ? 0.55 : 0.35));
     mariaBlob(ctx, cx, cy, r, { ...f, x: f.x + f.rx * 0.35, y: f.y - f.ry * 0.3, rx: f.rx * 0.62, ry: f.ry * 0.62 }, i * 2.71 + 1.3);
   });
   // 第谷辐射纹（先于环形山本体，淡淡放射）
   const tycho = MOON_CRATERS[0];
   if (dense) {
-    ctx.strokeStyle = withAlpha(detail.rim, alphaScale * 0.5);
-    ctx.lineWidth = Math.max(0.6, r * 0.022);
+    ctx.strokeStyle = withAlpha(detail.rim, Math.min(1, aScale * (small ? 0.85 : 0.5)));
+    ctx.lineWidth = Math.max(small ? 0.9 : 0.6, r * (small ? 0.034 : 0.022));
     ctx.lineCap = "round";
     const rays: [number, number][] = [
       [-2.6, 0.42], [-1.9, 0.34], [-1.2, 0.46], [-0.5, 0.30],
@@ -313,25 +333,26 @@ function drawMoonTexture(
   const crater = (nx: number, ny: number, nr: number, a: number) => {
     const px = cx + nx * r;
     const py = cy + ny * r;
-    const pr = Math.max(0.7, nr * r);
-    ctx.fillStyle = withAlpha(detail.crater, a);
+    // 小盘径环形山最小半径加大，否则 1pt 上下的坑在真机上直接消失
+    const pr = Math.max(small ? 1.15 : 0.7, nr * r * (small ? 1.3 : 1));
+    ctx.fillStyle = withAlpha(detail.crater, Math.min(1, a));
     ctx.beginPath();
     ctx.arc(px, py, pr, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = withAlpha(detail.rim, a * 0.9);
-    ctx.lineWidth = Math.max(0.5, pr * 0.28);
+    ctx.strokeStyle = withAlpha(detail.rim, Math.min(1, a * (small ? 1.45 : 0.9)));
+    ctx.lineWidth = Math.max(small ? 0.8 : 0.5, pr * (small ? 0.38 : 0.28));
     ctx.beginPath();
     ctx.arc(px - pr * 0.18, py - pr * 0.18, pr * 0.92, Math.PI * 0.7, Math.PI * 1.85);
     ctx.stroke();
   };
   for (const c of MOON_CRATERS) {
     if (!dense && c.r < 0.04) continue;
-    crater(c.x, c.y, c.r, alphaScale * (c.name === "tycho" ? 0.75 : 0.95));
+    crater(c.x, c.y, c.r, aScale * (c.name === "tycho" ? 0.75 : 0.95));
     if (c.name === "tycho") {
       // 第谷亮点
-      ctx.fillStyle = withAlpha(detail.rim, alphaScale);
+      ctx.fillStyle = withAlpha(detail.rim, Math.min(1, aScale * (small ? 1.3 : 1)));
       ctx.beginPath();
-      ctx.arc(cx + c.x * r, cy + c.y * r, Math.max(0.8, c.r * r * 0.42), 0, Math.PI * 2);
+      ctx.arc(cx + c.x * r, cy + c.y * r, Math.max(small ? 1.2 : 0.8, c.r * r * (small ? 0.55 : 0.42)), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -348,8 +369,8 @@ function drawMoonTexture(
       const d = Math.sqrt(rand()) * 0.86;
       const nx = Math.cos(a) * d;
       const ny = Math.sin(a) * d;
-      const nr = 0.014 + rand() * 0.024;
-      crater(nx, ny, nr, alphaScale * (0.45 + rand() * 0.45));
+      const nr = small ? 0.022 + rand() * 0.030 : 0.014 + rand() * 0.024;
+      crater(nx, ny, nr, aScale * (0.45 + rand() * 0.45));
     }
   }
   ctx.restore();
