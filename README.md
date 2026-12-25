@@ -60,7 +60,7 @@
 
 天象台：带月海/环形山细节的月相盘、日出日落与晨昏暮光、月出月落、流星雨年度表、沿海潮汐、今晚云量与可解释的观星指数，另有日落倒计时实时活动。天文全部本地计算、离线可用，云量与潮汐走 Open-Meteo 免费接口。三尺寸，深蓝星盘 / 纸质天文历双主题，简／繁／英／日四语言。
 
-**[一键导入][sd-import]**　[下载 ZIP][sd-zip]　[源码](widgets/SkyDeck/)
+**[一键导入][sd-import]**　[官网][sd-site]　[下载 ZIP][sd-zip]　[源码](widgets/SkyDeck/)
 
 ---
 
@@ -117,4 +117,5 @@
 [fc-site]: https://crack22.github.io/scripting/flipcal/
 [fc-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/FlipCal-latest.zip
 [sd-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FSkyDeck-latest.zip%22%5D
+[sd-site]: https://crack22.github.io/scripting/skydeck/
 [sd-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/SkyDeck-latest.zip
