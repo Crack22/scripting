@@ -188,7 +188,7 @@ export function drawSmall(
   const moonBottom = phaseY - 13 * k;
   const r = Math.max(14 * k, Math.min(27 * k, (moonBottom - moonTop) / 2));
   const cy = moonTop + (moonBottom - moonTop) / 2;
-  drawMoon(ctx, w / 2, cy, r, model.moon.progress, p.moonLit, p.moonDark, p.grid);
+  drawMoon(ctx, w / 2, cy, r, model.moon.progress, p.moonLit, p.moonDark, p.grid, { maria: p.moonMaria, crater: p.moonCrater, rim: p.moonRim, glow: p.moonGlow });
 
   drawText(ctx, fitText(ctx, d.moonNames[model.moon.phaseIndex] ?? "", 15 * k, w - 20 * k), w / 2, phaseY, {
     size: 15 * k,
@@ -234,7 +234,7 @@ export function drawMedium(
   const pctY = h - 22 * k;
   const phaseY = pctY - 18 * k;
   const cy = Math.min(34 * k + r, phaseY - 12 * k - r);
-  drawMoon(ctx, cx, cy, r, model.moon.progress, p.moonLit, p.moonDark, p.grid);
+  drawMoon(ctx, cx, cy, r, model.moon.progress, p.moonLit, p.moonDark, p.grid, { maria: p.moonMaria, crater: p.moonCrater, rim: p.moonRim, glow: p.moonGlow });
   drawText(ctx, fitText(ctx, d.moonNames[model.moon.phaseIndex] ?? "", 13 * k, r * 2 + 16 * k), cx, phaseY, {
     size: 13 * k,
     color: p.text,
@@ -328,7 +328,7 @@ export function drawLarge(
 
   // 顶部：月相 + 相位/照度 + 指数
   const r = 30 * k;
-  drawMoon(ctx, 16 * k + r, 34 * k + r, r, model.moon.progress, p.moonLit, p.moonDark, p.grid);
+  drawMoon(ctx, 16 * k + r, 34 * k + r, r, model.moon.progress, p.moonLit, p.moonDark, p.grid, { maria: p.moonMaria, crater: p.moonCrater, rim: p.moonRim, glow: p.moonGlow });
   const tx = 16 * k + r * 2 + 14 * k;
   const tw = w - tx - 14 * k;
   drawText(ctx, fitText(ctx, d.moonNames[model.moon.phaseIndex] ?? "", 17 * k, tw), tx, 47 * k, {
