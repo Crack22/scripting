@@ -2,7 +2,8 @@
 // 接口样本按 Open-Meteo 实际返回结构构造（geocoding 北京一条为实测字段）。
 
 import { test, expect } from "bun:test";
-import { stargazingGrade, tonightWindow, buildModel, makeDemoSnapshot, DEFAULT_PLACE, type CloudHour } from "../lib/model";
+import { stargazingGrade, tonightWindow, buildModel, makeDemoSnapshot, snapshotForPlaceChange, DEFAULT_PLACE, type CloudHour } from "../lib/model";
+import { placeFromLocation } from "../lib/location";
 import { parseLatLonInput, isValidLatLon, parseGeocoding } from "../lib/geo";
 import { parseForecast } from "../lib/cloud";
 import { syncCloud } from "../lib/sync";
@@ -129,4 +130,48 @@ test("syncCloud 失败沿用旧快照、换位置作废旧云量", async () => {
   );
   expect(moved.snapshot.cloud).toBeNull(); // 旧位置云量作废
   expect(moved.snapshot.fetchedAt).toBe(0);
+});
+
+
+test("换位置快照立即生效：新地点 + 旧云量作废 + 指数离线", () => {
+  const zhenjiang = { name: "镇江（江苏 · 中国）", lat: 32.2044, lon: 119.4528, timezone: "Asia/Shanghai" };
+  const snap = snapshotForPlaceChange(zhenjiang);
+  expect(snap.place.name).toContain("镇江");
+  expect(snap.cloud).toBeNull();
+  expect(snap.fetchedAt).toBe(0);
+  const model = buildModel(snap, zhenjiang, false, Date.UTC(2026, 11, 25, 12, 0));
+  expect(model.place.name).toContain("镇江");
+  expect(model.isDefaultPlace).toBe(false);
+  expect(model.grade).toBe("offline");
+  expect(model.sun.sunsetMin).not.toBeNull(); // 天文照常本地算
+});
+
+test("placeFromLocation：placemark 命名/时区与兜底", () => {
+  const pm = [{ locality: "镇江", administrativeArea: "江苏", country: "中国", timeZone: "Asia/Shanghai" }];
+  expect(placeFromLocation(32.2044, 119.4528, pm, "当前位置", "UTC")).toEqual({
+    name: "镇江（江苏 · 中国）",
+    lat: 32.2044,
+    lon: 119.4528,
+    timezone: "Asia/Shanghai",
+  });
+  // 无 placemark：兜底命名 + 设备时区
+  const fallback = placeFromLocation(32.2044, 119.4528, null, "当前位置", "Asia/Shanghai");
+  expect(fallback?.name).toBe("当前位置 32.2044, 119.4528");
+  expect(fallback?.timezone).toBe("Asia/Shanghai");
+  // 空数组 / 只有省名 / 地区与城市同名去重
+  expect(placeFromLocation(31.23, 121.47, [], "当前位置", "Asia/Shanghai")?.name).toContain("当前位置");
+  expect(
+    placeFromLocation(31.23, 121.47, [{ locality: "上海", administrativeArea: "上海", country: "中国" }], "当前位置", "Asia/Shanghai")?.name,
+  ).toBe("上海（中国）");
+  // 非法坐标
+  expect(placeFromLocation(999, 0, pm, "当前位置", "UTC")).toBeNull();
+  expect(placeFromLocation(NaN, 0, pm, "当前位置", "UTC")).toBeNull();
+});
+
+test("回归：ui.tsx 必须从 scripting 导入 Widget（漏导入会让 reloadAll 静默失效）", async () => {
+  const src = await Bun.file(new URL("../lib/ui.tsx", import.meta.url)).text();
+  expect(src).toMatch(/import \{[^}]*\bWidget\b[^}]*\} from "scripting"/s);
+  expect(src).toContain("reloadAll");
+  expect(src).toContain("snapshotForPlaceChange");
+  expect(src).toContain("requestCurrent");
 });

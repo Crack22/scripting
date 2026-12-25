@@ -4,13 +4,14 @@
 
 import {
   Button, Canvas, HStack, List, NavigationStack, Picker, Section, Spacer, Text, TextField,
-  useEffect, useState,
+  Widget, useEffect, useRef, useState,
 } from "scripting";
 import { formatMinutes, formatDayLength } from "./astro";
-import { buildModel, makeDemoSnapshot, type Place, type Snapshot } from "./model";
+import { buildModel, makeDemoSnapshot, snapshotForPlaceChange, type Place, type Snapshot } from "./model";
 import { loadPrefs, savePrefs, loadSnapshot, saveSnapshot, effectivePlace, type Prefs } from "./store";
 import { syncCloud } from "./sync";
 import { searchCity, parseLatLonInput } from "./geo";
+import { placeFromLocation } from "./location";
 import { drawSmall, drawMedium, drawLarge, REF_SIZE } from "./skydeck";
 import { dictFor, gradeName, resolveLocale, normalizeLangPref, LOCALE_NAMES, type Locale } from "./i18n";
 import { palette } from "./palette";
@@ -28,6 +29,12 @@ function deviceTimezone(): string {
   }
 }
 
+/** 请求 iOS 刷新全部尺寸组件。Widget 必须从 "scripting" 导入（不是全局对象），
+ * 漏导入时引用会抛错被 catch 吞掉，组件就停在旧地点——0.1.0 小号不更新的根因。 */
+function reloadWidget(): void {
+  try { (Widget as any).reloadAll?.(); } catch { /* ignore */ }
+}
+
 export interface HomeProps {
   /** 进入时自动刷新云量（默认 true，快照过期或无云量时） */
   autoSync?: boolean;
@@ -37,12 +44,14 @@ export function HomeView(props: HomeProps) {
   const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
   const [snap, setSnap] = useState<Snapshot | null>(() => loadSnapshot());
   const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [statusLine, setStatusLine] = useState("");
   const [cityInput, setCityInput] = useState("");
   const [candidates, setCandidates] = useState<Place[]>([]);
   const [latLonInput, setLatLonInput] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [showPreview, setShowPreview] = useState(false);
+  const syncSeq = useRef(0);
 
   const lang: Locale = resolveLocale(prefs.lang);
   const d = dictFor(lang);
@@ -52,18 +61,21 @@ export function HomeView(props: HomeProps) {
   const model = buildModel(snap, place, isDefault, now);
 
   async function doSync(forPlace: Place, silent = false) {
-    if (busy) return;
+    // 不用 busy 守卫直接返回：换城市时若自动同步还在飞，旧地点的结果会覆盖新快照。
+    // 用序号让最后一次同步生效，旧请求回来直接丢弃。
+    const seq = ++syncSeq.current;
     setBusy(true);
     if (!silent) setStatusLine(d.refreshing);
     try {
       const res = await syncCloud(fetch as any, forPlace, loadSnapshot(), Date.now());
+      if (seq !== syncSeq.current) return;
       saveSnapshot(res.snapshot);
       setSnap(res.snapshot);
       setNow(Date.now());
       setStatusLine(res.ok ? d.refreshed : d.refreshFailed(res.error ?? ""));
-      try { (Widget as any).reloadAll?.(); } catch { /* ignore */ }
+      reloadWidget();
     } finally {
-      setBusy(false);
+      if (seq === syncSeq.current) setBusy(false);
     }
   }
 
@@ -78,6 +90,7 @@ export function HomeView(props: HomeProps) {
   const updatePrefs = (next: Prefs) => {
     setPrefs(next);
     savePrefs(next);
+    reloadWidget();
   };
 
   async function doSearch() {
@@ -98,7 +111,14 @@ export function HomeView(props: HomeProps) {
 
   function choosePlace(next: Place) {
     const nextPrefs = { ...prefs, place: next };
-    updatePrefs(nextPrefs);
+    // 先落盘新位置 + 新位置快照（旧云量作废）并立即刷新组件，
+    // 不等云量请求回来——否则组件会停在旧地点/默认北京。
+    savePrefs(nextPrefs);
+    setPrefs(nextPrefs);
+    const pending = snapshotForPlaceChange(next);
+    saveSnapshot(pending);
+    setSnap(pending);
+    reloadWidget();
     setCandidates([]);
     setCityInput("");
     void doSync(next);
@@ -117,6 +137,40 @@ export function HomeView(props: HomeProps) {
       timezone: deviceTimezone(),
     });
     setLatLonInput("");
+  }
+
+  async function useCurrentLocation() {
+    if (locating) return;
+    setLocating(true);
+    setStatusLine(d.locating);
+    try {
+      // Location 是 Scripting 全局 API（无需 import）；组件进程不定位，只读快照。
+      const loc: any = await (Location as any).requestCurrent({ forceRequest: true });
+      const lat = Number(loc?.latitude);
+      const lon = Number(loc?.longitude);
+      if (!loc || !isFinite(lat) || !isFinite(lon)) {
+        setStatusLine(d.locationDenied);
+        return;
+      }
+      let placemarks: any = null;
+      try {
+        placemarks = await (Location as any).reverseGeocode({
+          latitude: lat,
+          longitude: lon,
+          locale: lang === "zh-Hans" ? "zh-Hans" : lang === "zh-Hant" ? "zh-Hant" : lang === "ja" ? "ja-JP" : "en-US",
+        });
+      } catch { /* 反查失败用兜底命名，不影响定位本身 */ }
+      const next = placeFromLocation(lat, lon, placemarks, d.currentLocationName, deviceTimezone());
+      if (!next) {
+        setStatusLine(d.locationDenied);
+        return;
+      }
+      choosePlace(next); // 与手动换地区同一条路径：存位置→写快照→刷新组件→拉云量
+    } catch {
+      setStatusLine(d.locationDenied);
+    } finally {
+      setLocating(false);
+    }
   }
 
   if (showPreview) {
@@ -194,6 +248,8 @@ export function HomeView(props: HomeProps) {
             {d.currentPlace(place.name, place.lat.toFixed(4), place.lon.toFixed(4), place.timezone)}
             {isDefault ? ` · ${d.defaultPlaceHint}` : ""}
           </Text>
+          <Text font={12} foregroundStyle={p.textFaint}>{d.widgetRefreshHint}</Text>
+          <Button title={locating ? d.locating : d.useCurrentLocation} disabled={locating} action={() => void useCurrentLocation()} />
           <TextField title="" value={cityInput} onChanged={setCityInput} prompt={d.cityPlaceholder} />
           <Button title={busy ? d.searching : d.searchCity} disabled={busy} action={() => void doSearch()} />
           {candidates.map((c, i) => (

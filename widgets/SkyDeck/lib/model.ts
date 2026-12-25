@@ -177,6 +177,12 @@ export function buildModel(snapshot: Snapshot | null, place: Place, isDefaultPla
   };
 }
 
+/** 换位置时立即写入的快照：新位置 + 无云量（旧位置云量作废，指数先标离线，
+ * 云量拉回后再覆盖）。保证组件一刷新就显示新地点，不会停在旧地点/默认北京。 */
+export function snapshotForPlaceChange(place: Place): Snapshot {
+  return { place: { ...place }, fetchedAt: 0, cloud: null };
+}
+
 /** 示意数据快照（预览用，绝不写 Storage）：北京 + 一段先多云后转晴的假云量 */
 export function makeDemoSnapshot(now: number): Snapshot {
   const local = localParts(now, DEFAULT_PLACE.timezone);
