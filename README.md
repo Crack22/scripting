@@ -54,7 +54,7 @@
 
 撕历 · 倒数日与节假日：今天与农历、下一个法定假期倒计时与调休提醒、自定义倒数日与发薪日。深色黑胶翻页钟，浅色红头撕历纸，简／繁／英／日四语言；节假日按年缓存，组件不联网。
 
-**[一键导入][fc-import]**　[下载 ZIP][fc-zip]　[源码](widgets/FlipCal/)
+**[一键导入][fc-import]**　[官网][fc-site]　[下载 ZIP][fc-zip]　[源码](widgets/FlipCal/)
 
 ## <img src="docs/icons/skydeck.svg" width="24" height="24" alt=""> SkyDeck
 
@@ -114,6 +114,7 @@
 [tt-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FTickerTape-latest.zip%22%5D
 [tt-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/TickerTape-latest.zip
 [fc-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FFlipCal-latest.zip%22%5D
+[fc-site]: https://crack22.github.io/scripting/flipcal/
 [fc-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/FlipCal-latest.zip
 [sd-import]: https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FCrack22%2Fscripting%2Fmain%2Fdownloads%2FSkyDeck-latest.zip%22%5D
 [sd-zip]: https://raw.githubusercontent.com/Crack22/scripting/main/downloads/SkyDeck-latest.zip
