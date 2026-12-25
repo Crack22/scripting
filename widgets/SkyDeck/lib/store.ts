@@ -11,6 +11,8 @@ export interface Prefs {
   /** 用户设置的位置；null = 还没设置，用默认北京 */
   place: Place | null;
   lang: LangPref;
+  /** 潮汐显示开关（v0.2 新增，旧 prefs 无此字段时默认关，仅沿海有数据） */
+  tideEnabled: boolean;
 }
 
 function storageGet<T>(key: string): T | null {
@@ -41,8 +43,8 @@ function isPlace(p: any): p is Place {
 
 export function loadPrefs(): Prefs {
   const p = storageGet<any>(KEY_PREFS);
-  if (!p || typeof p !== "object") return { place: null, lang: "auto" };
-  return { place: isPlace(p.place) ? p.place : null, lang: normalizeLangPref(p.lang) };
+  if (!p || typeof p !== "object") return { place: null, lang: "auto", tideEnabled: false };
+  return { place: isPlace(p.place) ? p.place : null, lang: normalizeLangPref(p.lang), tideEnabled: p.tideEnabled === true };
 }
 
 export function savePrefs(p: Prefs): void {
@@ -62,6 +64,8 @@ export function loadSnapshot(): Snapshot | null {
     fetchedAt: typeof s.fetchedAt === "number" ? s.fetchedAt : 0,
     cloud: Array.isArray(s.cloud) ? s.cloud : null,
     cloudError: typeof s.cloudError === "string" ? s.cloudError : undefined,
+    tide: Array.isArray(s.tide) ? s.tide : null,
+    tideError: typeof s.tideError === "string" ? s.tideError : undefined,
   };
 }
 

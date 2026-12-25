@@ -1,7 +1,8 @@
 // SkyDeck · 视图模型与观星指数（纯函数，不联网、不读 Storage）
 
 import { sunDay, sunCurve, sunAltitude, localParts, type SunDay, type CurvePoint } from "./astro";
-import { moonPhase, type MoonPhase } from "./moon";
+import { moonPhase, moonTimes, type MoonPhase, type MoonTimes } from "./moon";
+import { meteorInfo, type MeteorInfo } from "./astro-tables";
 
 export interface Place {
   name: string;
@@ -23,6 +24,13 @@ export interface CloudHour {
   precipProb: number | null;
 }
 
+export interface TideHour {
+  /** 当地时间 ISO（无时区后缀），如 2026-12-25T18:00 */
+  time: string;
+  /** 海平面高度（米，相对平均海平面 MSL，可为负） */
+  height: number;
+}
+
 export interface Snapshot {
   place: Place;
   /** 云量抓取时刻（ms）；从未成功抓过为 0 */
@@ -31,6 +39,10 @@ export interface Snapshot {
   cloud: CloudHour[] | null;
   /** 最近一次云量抓取失败原因（成功后清空） */
   cloudError?: string;
+  /** 逐小时海平面高度（潮汐开关开启且沿海有数据时）；null/缺失 = 无潮汐数据 */
+  tide?: TideHour[] | null;
+  /** 最近一次潮汐抓取失败原因 */
+  tideError?: string;
 }
 
 export type Grade = "excellent" | "fair" | "poor" | "offline";
@@ -124,6 +136,58 @@ export function tonightWindow(
   return { startISO, endISO, hours, avgCloud, maxPrecipProb, best };
 }
 
+export interface TideExtreme {
+  kind: "high" | "low";
+  /** 当地分钟数（抛物线插值后的极值时刻） */
+  min: number;
+  /** 潮高（米，相对 MSL） */
+  height: number;
+}
+
+/**
+ * 由逐小时海平面高度求今日高/低潮（纯函数）。
+ * 找离散极值点后用相邻三点抛物线插值细化时刻与潮高；
+ * 极值须落在今日（当地日期）内，边缘极值借昨日/明日点插值。
+ * 数据不足（<3 点或今日无覆盖）返回空数组——调用方据此提示无数据，不编假潮汐。
+ */
+export function tideExtremes(tide: TideHour[] | null | undefined, y: number, mo: number, d: number): TideExtreme[] {
+  if (!tide || tide.length < 3) return [];
+  const today = dateISO(y, mo, d);
+  const pts = tide
+    .map((h) => ({ date: h.time.slice(0, 10), min: Number(h.time.slice(11, 13)) * 60 + Number(h.time.slice(14, 16) || 0), height: h.height }))
+    .filter((p) => isFinite(p.min) && isFinite(p.height));
+  // 转成相对今日 00:00 的分钟轴（昨日为负、明日 >1440）
+  const dayMs = Date.UTC(y, mo - 1, d);
+  const axis = pts.map((p) => {
+    const [yy, mm, dd] = p.date.split("-").map(Number);
+    return { t: (Date.UTC(yy, mm - 1, dd) - dayMs) / 60000 + p.min, height: p.height };
+  }).sort((a, b) => a.t - b.t);
+  if (!axis.some((p) => p.t >= 0 && p.t < 1440)) return [];
+
+  const out: TideExtreme[] = [];
+  for (let i = 1; i < axis.length - 1; i++) {
+    const a = axis[i - 1], b = axis[i], c = axis[i + 1];
+    const isHigh = b.height >= a.height && b.height > c.height;
+    const isLow = b.height <= a.height && b.height < c.height;
+    if (!isHigh && !isLow) continue;
+    // 三点抛物线顶点（等距近似下用拉格朗日求顶点偏移）
+    const denom = a.height - 2 * b.height + c.height;
+    let t = b.t;
+    let height = b.height;
+    if (denom !== 0) {
+      const dt = (c.t - a.t) / 2;
+      const offset = (dt * (a.height - c.height)) / (2 * denom);
+      if (isFinite(offset) && Math.abs(offset) <= dt) {
+        t = b.t + offset;
+        height = b.height - ((a.height - c.height) ** 2) / (8 * denom);
+      }
+    }
+    if (t >= 0 && t < 1440) out.push({ kind: isHigh ? "high" : "low", min: t, height });
+  }
+  void today;
+  return out;
+}
+
 export interface SkyModel {
   place: Place;
   /** 是否在用默认位置（用户还没设置过） */
@@ -136,6 +200,16 @@ export interface SkyModel {
   /** 当前太阳高度角（度） */
   sunAltNow: number;
   moon: MoonPhase;
+  /** 今日月出/月落（本地计算） */
+  moonTimes: MoonTimes;
+  /** 流星雨：今晚活跃 / 下一场极大 */
+  meteor: MeteorInfo;
+  /** 潮汐开关是否开启 */
+  tideEnabled: boolean;
+  /** 今日高低潮（开关开启且有数据时非空） */
+  tide: TideExtreme[];
+  /** 潮汐开关开启但无可用数据（内陆网格/接口失败） */
+  tideNoData: boolean;
   tonight: TonightWindow;
   grade: Grade;
   /** 云量是否离线（无数据 / 抓取失败 / 窗口无覆盖） */
@@ -146,11 +220,25 @@ export interface SkyModel {
 /** 云量快照超过这个时长视为过期（仍显示旧云量条，但指数标离线） */
 export const CLOUD_STALE_MS = 12 * 60 * 60 * 1000;
 
-export function buildModel(snapshot: Snapshot | null, place: Place, isDefaultPlace: boolean, now: number): SkyModel {
+export function buildModel(
+  snapshot: Snapshot | null,
+  place: Place,
+  isDefaultPlace: boolean,
+  now: number,
+  opts?: { tideEnabled?: boolean },
+): SkyModel {
   const local = localParts(now, place.timezone);
   const sun = sunDay(place.lat, place.lon, local.y, local.mo, local.d, local.tzOffsetMin);
   const curve = sunCurve(place.lat, place.lon, local.y, local.mo, local.d, local.tzOffsetMin, 30);
   const moon = moonPhase(now);
+  const mt = moonTimes(place.lat, place.lon, local.y, local.mo, local.d, local.tzOffsetMin);
+  const meteor = meteorInfo(local.y, local.mo, local.d);
+  const tideEnabled = !!opts?.tideEnabled;
+  const snapTide =
+    tideEnabled && snapshot && snapshot.place.lat === place.lat && snapshot.place.lon === place.lon
+      ? snapshot.tide ?? null
+      : null;
+  const tide = tideEnabled ? tideExtremes(snapTide, local.y, local.mo, local.d) : [];
 
   // 快照位置与当前设置不一致时，旧云量作废（避免拿北京的云量算上海）
   const snapCloud =
@@ -170,6 +258,11 @@ export function buildModel(snapshot: Snapshot | null, place: Place, isDefaultPla
     curve,
     sunAltNow: sunAltitude(place.lat, place.lon, now),
     moon,
+    moonTimes: mt,
+    meteor,
+    tideEnabled,
+    tide,
+    tideNoData: tideEnabled && tide.length === 0,
     tonight,
     grade,
     cloudOffline,
@@ -197,5 +290,15 @@ export function makeDemoSnapshot(now: number): Snapshot {
       precipProb: Math.max(0, Math.round(pattern[i] / 4)),
     });
   }
-  return { place: { ...DEFAULT_PLACE }, fetchedAt: now, cloud };
+  // 示意潮汐：一条正弦海平面曲线（预览大号潮汐行用，绝不写 Storage）
+  const tide: TideHour[] = [];
+  for (let i = -2; i < 26; i++) {
+    const day = addDays(local.y, local.mo, local.d, Math.floor(i / 24));
+    const hh = ((i % 24) + 24) % 24;
+    tide.push({
+      time: `${dateISO(day.y, day.mo, day.d)}T${pad(hh)}:00`,
+      height: Math.round(Math.sin((i / 12.42) * 2 * Math.PI) * 140) / 100,
+    });
+  }
+  return { place: { ...DEFAULT_PLACE }, fetchedAt: now, cloud, tide };
 }
