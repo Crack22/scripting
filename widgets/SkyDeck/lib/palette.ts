@@ -16,6 +16,14 @@ export interface Palette {
   moonLit: string;
   /** 月亮暗面 */
   moonDark: string;
+  /** 月海暗斑 */
+  moonMaria: string;
+  /** 环形山阴影 */
+  moonCrater: string;
+  /** 环形山亮缘 / 第谷辐射纹 */
+  moonRim: string;
+  /** 月晕 */
+  moonGlow: string;
   /** 太阳 / 黄金时刻 */
   sun: string;
   /** 地平线弧与太阳轨迹 */
@@ -45,6 +53,10 @@ const DARK: Palette = {
   cardStroke: "rgba(160,180,230,0.16)",
   moonLit: "#F2E8C9",
   moonDark: "#1B2748",
+  moonMaria: "rgba(122,130,152,0.34)",
+  moonCrater: "rgba(96,92,80,0.38)",
+  moonRim: "rgba(255,251,235,0.55)",
+  moonGlow: "rgba(242,232,201,0.20)",
   sun: "#F5B544",
   arc: "#8FA8E8",
   star: "#DCE6FF",
@@ -69,6 +81,10 @@ const LIGHT: Palette = {
   cardStroke: "rgba(40,50,90,0.14)",
   moonLit: "#E8C96A",
   moonDark: "#D8D2BE",
+  moonMaria: "rgba(128,106,58,0.26)",
+  moonCrater: "rgba(110,88,44,0.34)",
+  moonRim: "rgba(255,248,220,0.60)",
+  moonGlow: "rgba(217,164,65,0.18)",
   sun: "#D98A1F",
   arc: "#3E5AA8",
   star: "#3E5AA8",
