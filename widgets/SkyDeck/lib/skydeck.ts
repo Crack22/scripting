@@ -9,7 +9,7 @@
 import { formatMinutes, formatDayLength } from "./astro";
 import type { SkyModel } from "./model";
 import { palette, gradeColor, type Palette, type Scheme } from "./palette";
-import { gradeName, type Dict } from "./i18n";
+import { gradeName, type Dict, type Locale } from "./i18n";
 import {
   type Ctx2D,
   drawText,
@@ -171,6 +171,7 @@ export function drawSmall(
   scheme: Scheme,
   d: Dict,
   demo = false,
+  locale: Locale = "zh-Hans",
 ): void {
   const p = palette(scheme);
   const { width: w, height: h } = size;
@@ -218,6 +219,7 @@ export function drawMedium(
   scheme: Scheme,
   d: Dict,
   demo = false,
+  locale: Locale = "zh-Hans",
 ): void {
   const p = palette(scheme);
   const { width: w, height: h } = size;
@@ -289,6 +291,7 @@ export function drawLarge(
   scheme: Scheme,
   d: Dict,
   demo = false,
+  locale: Locale = "zh-Hans",
 ): void {
   const p = palette(scheme);
   const { width: w, height: h } = size;
@@ -296,11 +299,17 @@ export function drawLarge(
   const plotX = 16 * k;
   const plotW = w - 32 * k;
 
-  // 底部文字区从下往上预留独立行：云量条 / 最佳窗口 / 晨昏行 / 日出行 / 轴标签
+  // 底部文字区从下往上预留独立行：云量条 / 最佳窗口 / [潮汐] / [流星雨] /
+  // 月出月落 / 晨昏行 / 日出行 / 轴标签。条件行只在有内容时占行，图表区随之收缩。
+  const showMeteor = model.meteor.highlight;
+  const showTide = model.tideEnabled && model.tide.length > 0;
   const cloudH = 52 * k;
   const cloudY = h - 14 * k - cloudH;
   const bestY = cloudY - 13 * k;
-  const twilightY = bestY - 20 * k;
+  const tideY = showTide ? bestY - 20 * k : bestY;
+  const meteorY = showMeteor ? tideY - 20 * k : tideY;
+  const moonY = meteorY - 20 * k;
+  const twilightY = moonY - 20 * k;
   const eventsY = twilightY - 22 * k;
   const axisY = eventsY - 20 * k;
   const plotBottom = axisY - 5 * k;
@@ -422,6 +431,44 @@ export function drawLarge(
       : `${d.civilDawn} ${formatMinutes(model.sun.civilDawnMin)} · ${d.civilDusk} ${formatMinutes(model.sun.civilDuskMin)} · ${d.goldenHour} ${formatMinutes(model.sun.goldenEveningStartMin)}–${formatMinutes(model.sun.sunsetMin)}`;
   if (twilight) {
     drawText(ctx, fitText(ctx, twilight, 11 * k, plotW), plotX, twilightY, {
+      size: 11 * k,
+      color: p.textDim,
+      baseline: "middle",
+    });
+  }
+
+  // 月出 / 月落（独立一行；当天无月出/月落显示对应文案）
+  const moonLine =
+    `${model.moonTimes.riseMin != null ? `${d.moonrise} ${formatMinutes(model.moonTimes.riseMin)}` : d.noMoonrise}` +
+    ` · ${model.moonTimes.setMin != null ? `${d.moonset} ${formatMinutes(model.moonTimes.setMin)}` : d.noMoonset}`;
+  drawText(ctx, fitText(ctx, moonLine, 11 * k, plotW), plotX, moonY, {
+    size: 11 * k,
+    color: p.textDim,
+    baseline: "middle",
+  });
+
+  // 流星雨提示（活跃期或临近极大时一行）
+  if (showMeteor) {
+    const shower = model.meteor.active ?? model.meteor.next;
+    const days = model.meteor.active && model.meteor.next.id !== shower.id ? -1 : model.meteor.daysToPeak;
+    const hint =
+      days < 0
+        ? d.meteorActive(shower.names[locale], shower.zhr)
+        : d.meteorHint(shower.names[locale], days);
+    drawText(ctx, fitText(ctx, hint, 11 * k, plotW), plotX, meteorY, {
+      size: 11 * k,
+      color: gradeColor(p, "excellent"),
+      weight: "semibold",
+      baseline: "middle",
+    });
+  }
+
+  // 潮汐（开关开启且有数据时一行：今日高低潮时刻）
+  if (showTide) {
+    const tideLine = model.tide
+      .map((t) => `${t.kind === "high" ? d.tideHigh : d.tideLow} ${formatMinutes(t.min)}`)
+      .join(" · ");
+    drawText(ctx, fitText(ctx, tideLine, 11 * k, plotW), plotX, tideY, {
       size: 11 * k,
       color: p.textDim,
       baseline: "middle",

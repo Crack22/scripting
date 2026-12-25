@@ -4,10 +4,11 @@
 
 import {
   Button, Canvas, HStack, List, NavigationStack, Picker, Section, Spacer, Text, TextField,
-  Widget, useEffect, useRef, useState,
+  Toggle, Widget, useEffect, useRef, useState,
 } from "scripting";
-import { formatMinutes, formatDayLength } from "./astro";
-import { buildModel, makeDemoSnapshot, snapshotForPlaceChange, type Place, type Snapshot } from "./model";
+import { SunsetLiveActivity, type SunsetState } from "../live_activity";
+import { formatMinutes, formatDayLength, sunDay } from "./astro";
+import { buildModel, makeDemoSnapshot, snapshotForPlaceChange, addDays, dateISO, type Place, type Snapshot } from "./model";
 import { loadPrefs, savePrefs, loadSnapshot, saveSnapshot, effectivePlace, type Prefs } from "./store";
 import { syncCloud } from "./sync";
 import { searchCity, parseLatLonInput } from "./geo";
@@ -52,13 +53,16 @@ export function HomeView(props: HomeProps) {
   const [now, setNow] = useState(() => Date.now());
   const [showPreview, setShowPreview] = useState(false);
   const syncSeq = useRef(0);
+  const liveRef = useRef<any>(null);
+  const liveTimer = useRef<any>(null);
+  const [liveOn, setLiveOn] = useState(false);
 
   const lang: Locale = resolveLocale(prefs.lang);
   const d = dictFor(lang);
   const scheme = resolveScheme();
   const p = palette(scheme);
   const { place, isDefault } = effectivePlace(prefs);
-  const model = buildModel(snap, place, isDefault, now);
+  const model = buildModel(snap, place, isDefault, now, { tideEnabled: prefs.tideEnabled });
 
   async function doSync(forPlace: Place, silent = false) {
     // 不用 busy 守卫直接返回：换城市时若自动同步还在飞，旧地点的结果会覆盖新快照。
@@ -67,7 +71,7 @@ export function HomeView(props: HomeProps) {
     setBusy(true);
     if (!silent) setStatusLine(d.refreshing);
     try {
-      const res = await syncCloud(fetch as any, forPlace, loadSnapshot(), Date.now());
+      const res = await syncCloud(fetch as any, forPlace, loadSnapshot(), Date.now(), { tideEnabled: loadPrefs().tideEnabled });
       if (seq !== syncSeq.current) return;
       saveSnapshot(res.snapshot);
       setSnap(res.snapshot);
@@ -173,6 +177,78 @@ export function HomeView(props: HomeProps) {
     }
   }
 
+  /** 下一次日落的绝对时刻（ms）：今天还没落用今天，已落用明天；极昼/极夜返回 null */
+  function nextSunsetMs(): number | null {
+    const { y, mo, d: dd, minutes, tzOffsetMin } = model.local;
+    const baseUtc = Date.UTC(y, mo - 1, dd) - tzOffsetMin * 60000;
+    if (model.sun.sunsetMin != null && model.sun.sunsetMin > minutes) {
+      return baseUtc + model.sun.sunsetMin * 60000;
+    }
+    const tmr = addDays(y, mo, dd, 1);
+    const tmrSun = sunDay(place.lat, place.lon, tmr.y, tmr.mo, tmr.d, tzOffsetMin);
+    if (tmrSun.sunsetMin == null) return null;
+    return Date.UTC(tmr.y, tmr.mo - 1, tmr.d) - tzOffsetMin * 60000 + tmrSun.sunsetMin * 60000;
+  }
+
+  async function startLive() {
+    const sunsetMs = nextSunsetMs();
+    if (sunsetMs == null) {
+      setStatusLine(d.liveNoSunset);
+      return;
+    }
+    const startMs = Date.now();
+    const state: SunsetState = {
+      place: place.name,
+      title: d.liveTitle,
+      sunsetLabel: d.liveSunsetAt(formatMinutes((sunsetMs / 60000 + model.local.tzOffsetMin) % 1440)),
+      startMs,
+      sunsetMs,
+    };
+    try {
+      // 官方示例路径：keepAlive 保活 → start → 每分钟 update → 日落时 end。
+      // 倒计时本身由系统 TimerIntervalLabel 走字，update 只为到点自动结束。
+      if (!(await (BackgroundKeeper as any).keepAlive())) throw new Error("keepAlive");
+      const activity = SunsetLiveActivity();
+      if (!(await activity.start(state, { staleDate: sunsetMs }))) {
+        await (BackgroundKeeper as any).stopKeepAlive();
+        throw new Error("start");
+      }
+      liveRef.current = activity;
+      setLiveOn(true);
+      setStatusLine(d.liveStarted);
+      const tick = () => {
+        liveTimer.current = setTimeout(async () => {
+          if (Date.now() >= sunsetMs) {
+            try { await activity.end(state, { dismissTimeInterval: 1800 }); } catch { /* ignore */ }
+            try { await (BackgroundKeeper as any).stopKeepAlive(); } catch { /* ignore */ }
+            liveRef.current = null;
+            setLiveOn(false);
+          } else {
+            try { await activity.update(state, { staleDate: sunsetMs }); } catch { /* ignore */ }
+            tick();
+          }
+        }, 60000);
+      };
+      tick();
+    } catch {
+      setStatusLine(d.liveFailed);
+    }
+  }
+
+  async function endLive() {
+    if (liveTimer.current) clearTimeout(liveTimer.current);
+    try {
+      await liveRef.current?.end(
+        { place: place.name, title: d.liveTitle, sunsetLabel: "", startMs: Date.now(), sunsetMs: Date.now() },
+        { dismissTimeInterval: 0 },
+      );
+    } catch { /* ignore */ }
+    try { await (BackgroundKeeper as any).stopKeepAlive(); } catch { /* ignore */ }
+    liveRef.current = null;
+    setLiveOn(false);
+    setStatusLine(d.liveEnded);
+  }
+
   if (showPreview) {
     return <PreviewPage now={now} lang={lang} scheme={scheme} onBack={() => setShowPreview(false)} />;
   }
@@ -189,6 +265,14 @@ export function HomeView(props: HomeProps) {
     [
       d.moonNames[model.moon.phaseIndex] ?? "",
       `${d.illumination} ${Math.round(model.moon.illumination * 100)}% · ${d.moonAge(model.moon.ageDays.toFixed(1))}`,
+    ],
+    [
+      d.moonrise,
+      model.moonTimes.riseMin != null ? formatMinutes(model.moonTimes.riseMin) : d.noMoonrise,
+    ],
+    [
+      d.moonset,
+      model.moonTimes.setMin != null ? formatMinutes(model.moonTimes.setMin) : d.noMoonset,
     ],
     [
       d.stargazing,
@@ -263,6 +347,59 @@ export function HomeView(props: HomeProps) {
           <Button title={d.useLatLon} disabled={busy} action={useLatLon} />
         </Section>
 
+        <Section title={d.meteorSection}>
+          {model.meteor.active ? (
+            <Text font={15}>{d.meteorActive(model.meteor.active.names[lang], model.meteor.active.zhr)}</Text>
+          ) : null}
+          <Text font={15}>
+            {model.meteor.daysToPeak === 0
+              ? d.meteorPeakToday(model.meteor.next.names[lang], model.meteor.next.zhr)
+              : d.meteorNext(
+                  model.meteor.next.names[lang],
+                  dateISO(model.meteor.peakDate.y, model.meteor.peakDate.mo, model.meteor.peakDate.d).slice(5),
+                  model.meteor.daysToPeak,
+                  model.meteor.next.zhr,
+                )}
+          </Text>
+          <Text font={12} foregroundStyle={p.textFaint}>
+            {`${model.meteor.next.constellation[lang]} · ${d.meteorNote}`}
+          </Text>
+        </Section>
+
+        <Section title={d.tideSection}>
+          <Toggle
+            title={d.tideToggle}
+            value={prefs.tideEnabled}
+            onChanged={(v: boolean) => {
+              updatePrefs({ ...prefs, tideEnabled: v });
+              if (v) void doSync(place);
+            }}
+          />
+          {prefs.tideEnabled && model.tide.length > 0
+            ? model.tide.map((t, i) => (
+                <HStack key={`${t.kind}-${i}`} spacing={8}>
+                  <Text font={15}>{t.kind === "high" ? d.tideHigh : d.tideLow}</Text>
+                  <Spacer />
+                  <Text font={15} fontWeight="semibold" foregroundStyle={p.textDim}>
+                    {`${formatMinutes(t.min)} · ${t.height >= 0 ? "+" : ""}${t.height.toFixed(2)} m`}
+                  </Text>
+                </HStack>
+              ))
+            : null}
+          {prefs.tideEnabled && model.tideNoData ? (
+            <Text font={12} foregroundStyle={p.textFaint}>{snap?.tideError ? d.refreshFailed(snap.tideError) : d.tideNoData}</Text>
+          ) : null}
+          <Text font={12} foregroundStyle={p.textFaint}>{d.tideNote}</Text>
+        </Section>
+
+        <Section title={d.liveSection}>
+          {liveOn ? (
+            <Button title={d.liveEnd} action={() => void endLive()} />
+          ) : (
+            <Button title={d.liveStart} action={() => void startLive()} />
+          )}
+        </Section>
+
         <Section title={d.gradeRuleTitle}>
           <Text font={12} foregroundStyle={p.textDim}>{d.gradeRuleText}</Text>
         </Section>
@@ -288,11 +425,11 @@ export function PreviewPage(props: { now: number; lang: Locale; scheme: "light" 
   const d = dictFor(lang);
   const p = palette(scheme);
   const demo = makeDemoSnapshot(now);
-  const model = buildModel(demo, demo.place, false, now);
+  const model = buildModel(demo, demo.place, false, now, { tideEnabled: true });
 
-  const drawSmallFn = (ctx: Ctx2D, s: { width: number; height: number }) => { try { drawSmall(ctx, s, model, scheme, d, true); } catch { /* ignore */ } };
-  const drawMediumFn = (ctx: Ctx2D, s: { width: number; height: number }) => { try { drawMedium(ctx, s, model, scheme, d, true); } catch { /* ignore */ } };
-  const drawLargeFn = (ctx: Ctx2D, s: { width: number; height: number }) => { try { drawLarge(ctx, s, model, scheme, d, true); } catch { /* ignore */ } };
+  const drawSmallFn = (ctx: Ctx2D, s: { width: number; height: number }) => { try { drawSmall(ctx, s, model, scheme, d, true, lang); } catch { /* ignore */ } };
+  const drawMediumFn = (ctx: Ctx2D, s: { width: number; height: number }) => { try { drawMedium(ctx, s, model, scheme, d, true, lang); } catch { /* ignore */ } };
+  const drawLargeFn = (ctx: Ctx2D, s: { width: number; height: number }) => { try { drawLarge(ctx, s, model, scheme, d, true, lang); } catch { /* ignore */ } };
 
   return (
     <NavigationStack>

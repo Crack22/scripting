@@ -35,14 +35,14 @@ export function SkyDeckView(props: WidgetProps) {
   const { place, isDefault } = demo
     ? { place: { ...DEFAULT_PLACE }, isDefault: false }
     : effectivePlace(prefs);
-  const model = buildModel(snapshot, place, isDefault, now);
+  const model = buildModel(snapshot, place, isDefault, now, { tideEnabled: demo ? true : prefs.tideEnabled });
   const p = palette(scheme);
 
   const draw = (ctx: Ctx2D, s: { width: number; height: number }) => {
     try {
-      if (fam === "small") drawSmall(ctx, s, model, scheme, d, demo);
-      else if (fam === "medium") drawMedium(ctx, s, model, scheme, d, demo);
-      else drawLarge(ctx, s, model, scheme, d, demo);
+      if (fam === "small") drawSmall(ctx, s, model, scheme, d, demo, lang);
+      else if (fam === "medium") drawMedium(ctx, s, model, scheme, d, demo, lang);
+      else drawLarge(ctx, s, model, scheme, d, demo, lang);
     } catch {
       // 绘制异常兜底：底色 + 标题，不让组件空白
       try {
