@@ -326,8 +326,8 @@ export function drawLarge(
   });
   header(ctx, w, model, p, d, demo, k);
 
-  // 顶部：月相 + 相位/照度 + 指数
-  const r = 30 * k;
+  // 顶部：月相 + 相位/照度 + 指数（r=31 > 小盘径增强阈值 30，大号保持原浓度）
+  const r = 31 * k;
   drawMoon(ctx, 16 * k + r, 34 * k + r, r, model.moon.progress, p.moonLit, p.moonDark, p.grid, { maria: p.moonMaria, crater: p.moonCrater, rim: p.moonRim, glow: p.moonGlow });
   const tx = 16 * k + r * 2 + 14 * k;
   const tw = w - tx - 14 * k;

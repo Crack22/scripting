@@ -2,7 +2,7 @@
 // 断言：纹理坐标在月盘内、满月/弦月/新月双主题无 NaN、照亮区 clip 正确触发。
 
 import { test, expect } from "bun:test";
-import { drawMoon, MOON_MARIA, MOON_CRATERS, withAlpha } from "../lib/drawkit";
+import { drawMoon, MOON_MARIA, MOON_CRATERS, withAlpha, moonTextureBoost } from "../lib/drawkit";
 import { palette } from "../lib/palette";
 
 function recordingCtx(withGradient = true) {
@@ -97,4 +97,49 @@ test("withAlpha：hex 与 rgba 都正确缩放透明度", () => {
   expect(withAlpha("#F2E8C9", 0.5)).toBe("rgba(242,232,201,0.5)");
   expect(withAlpha("rgba(122,130,152,0.34)", 0.5)).toBe("rgba(122,130,152,0.17)");
   expect(withAlpha("rgba(1,2,3,1)", 0)).toBe("rgba(1,2,3,0)");
+});
+
+test("小盘径纹理增强分档：r<=30 加深，中/大号不变（0.2.2）", () => {
+  expect(moonTextureBoost(27)).toBeGreaterThanOrEqual(1.6);
+  expect(moonTextureBoost(30)).toBeGreaterThanOrEqual(1.6);
+  expect(moonTextureBoost(31)).toBe(1); // 大号
+  expect(moonTextureBoost(32)).toBe(1); // 中号
+  // 实际绘制时小号月海 alpha 明显高于中号
+  const p = palette("dark");
+  const detail = { maria: p.moonMaria, crater: p.moonCrater, rim: p.moonRim, glow: p.moonGlow };
+  const maxMariaAlpha = (r: number) => {
+    const styles: string[] = [];
+    const rec = recordingCtx();
+    const orig = Object.getOwnPropertyDescriptor(rec.ctx, "fillStyle");
+    void orig;
+    let cur = "";
+    Object.defineProperty(rec.ctx, "fillStyle", {
+      get: () => cur,
+      set: (v: any) => { cur = String(v); styles.push(cur); },
+    });
+    drawMoon(rec.ctx, 60, 60, r, 0.5, p.moonLit, p.moonDark, p.grid, detail);
+    const alphas = styles
+      .map((s) => /rgba\(122,130,152,([\d.]+)\)/.exec(s))
+      .filter(Boolean)
+      .map((m) => parseFloat(m![1]));
+    return Math.max(...alphas);
+  };
+  const smallA = maxMariaAlpha(27);
+  const mediumA = maxMariaAlpha(32);
+  expect(mediumA).toBeCloseTo(0.34, 2);
+  expect(smallA / mediumA).toBeGreaterThanOrEqual(1.6);
+  // 小号环形山最小半径加大：除月晕/月盘外存在 >=1.15pt 的环形山圆
+  const rec = recordingCtx();
+  drawMoon(rec.ctx, 60, 60, 27, 0.5, p.moonLit, p.moonDark, p.grid, detail);
+  const craterArcs = rec.arcs.filter((a) => a.r < 27 * 0.5);
+  expect(craterArcs.some((a) => Math.abs(a.r - 1.15) < 0.01)).toBe(true); // 最小环形山半径被抬到 1.15
+});
+
+test("主脚本打开时主动刷新组件且 Widget 已导入（防 0.1.1 漏导入回归）", async () => {
+  const ui = await Bun.file(new URL("../lib/ui.tsx", import.meta.url)).text();
+  expect(ui).toMatch(/import\s*\{[^}]*\bWidget\b[^}]*\}\s*from\s*"scripting"/s);
+  expect(ui).toContain("reloadWidget();");
+  // useEffect 挂载即刷新（在 stale 判断之前）
+  const effect = ui.slice(ui.indexOf("useEffect(() => {"));
+  expect(effect.indexOf("reloadWidget()")).toBeLessThan(effect.indexOf("const stale"));
 });

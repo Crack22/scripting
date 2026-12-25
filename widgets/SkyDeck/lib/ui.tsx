@@ -84,6 +84,9 @@ export function HomeView(props: HomeProps) {
   }
 
   useEffect(() => {
+    // 打开主脚本就无条件刷新全部尺寸：导入新版后某尺寸时间线可能还停在旧渲染
+    // （0.2.1 小号月面细节没生效），靠这个兜底，不等 30 分钟系统调度。
+    reloadWidget();
     const s = loadSnapshot();
     const n = Date.now();
     setNow(n);
