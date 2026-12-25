@@ -131,8 +131,21 @@ export function fitText(ctx: Ctx2D, text: string, size: number, maxWidth: number
   return s + "…";
 }
 
-/** 确定性星点（伪随机但每次渲染一致，不闪烁） */
-export function drawStars(ctx: Ctx2D, w: number, h: number, color: string, count: number, alpha: number): void {
+/** 确定性星点（伪随机但每次渲染一致，不闪烁）。
+ * region 限定撒星区域：只撒在无文字区（顶部/图表区），避免星点压字。 */
+export function drawStars(
+  ctx: Ctx2D,
+  w: number,
+  h: number,
+  color: string,
+  count: number,
+  alpha: number,
+  region?: { x: number; y: number; w: number; h: number },
+): void {
+  const rx = region?.x ?? 0;
+  const ry = region?.y ?? 0;
+  const rw = region?.w ?? w;
+  const rh = region?.h ?? h;
   ctx.save();
   ctx.fillStyle = color;
   let seed = 20261225;
@@ -141,8 +154,8 @@ export function drawStars(ctx: Ctx2D, w: number, h: number, color: string, count
     return seed / 2147483648;
   };
   for (let i = 0; i < count; i++) {
-    const x = rand() * w;
-    const y = rand() * h;
+    const x = rx + rand() * rw;
+    const y = ry + rand() * rh;
     const r = 0.6 + rand() * 1.1;
     ctx.globalAlpha = alpha * (0.35 + rand() * 0.65);
     ctx.beginPath();

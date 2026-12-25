@@ -90,6 +90,10 @@ export interface Dict {
   latLonPlaceholder: string;
   useLatLon: string;
   latLonInvalid: string;
+  useCurrentLocation: string;
+  locating: string;
+  locationDenied: string;
+  currentLocationName: string;
   currentPlace: (name: string, lat: string, lon: string, tz: string) => string;
   todaySection: string;
   gradeRuleTitle: string;
@@ -108,6 +112,7 @@ export interface Dict {
   aboutText: string;
   lastUpdated: (t: string) => string;
   noCloudHint: string;
+  widgetRefreshHint: string;
   moonNames: string[];
 }
 
@@ -133,9 +138,9 @@ const ZH_HANS: Dict = {
   bestWindow: (r) => `最佳窗口 ${r}`,
   polarDay: "极昼",
   polarNight: "极夜",
-  offline: "离线 · 上次数据",
+  offline: "离线",
   demo: "示意数据",
-  defaultPlaceHint: "默认北京 · 点开设置城市",
+  defaultPlaceHint: "北京 · 默认",
   refresh: "刷新",
   refreshing: "刷新中…",
   refreshCloud: "刷新今晚云量",
@@ -149,6 +154,10 @@ const ZH_HANS: Dict = {
   latLonPlaceholder: "经纬度，如 31.2304, 121.4737",
   useLatLon: "用这个经纬度",
   latLonInvalid: "经纬度格式不对：纬度 -90–90，经度 -180–180",
+  useCurrentLocation: "使用当前位置",
+  locating: "定位中…",
+  locationDenied: "没拿到定位：请到系统设置 → 隐私与安全性 → 定位服务 → Scripting 允许定位，再回来点一次。原位置未改。",
+  currentLocationName: "当前位置",
   currentPlace: (name, lat, lon, tz) => `当前：${name}（${lat}, ${lon} · ${tz}）`,
   todaySection: "今日天象",
   gradeRuleTitle: "观星指数怎么算",
@@ -166,9 +175,10 @@ const ZH_HANS: Dict = {
   settingsSection: "设置",
   about: "关于",
   aboutText:
-    "SkyDeck 0.1.0 · 月相 / 日出日落 / 观星窗口。天文计算全部本地完成，离线可用；只有今晚云量走 Open-Meteo 免费接口。组件只显示主脚本同步的快照。",
+    "SkyDeck 0.1.1 · 月相 / 日出日落 / 观星窗口。天文计算全部本地完成，离线可用；只有今晚云量走 Open-Meteo 免费接口。组件只显示主脚本同步的快照。",
   lastUpdated: (t) => `云量更新 ${t}`,
   noCloudHint: "还没有云量数据：点「刷新今晚云量」。月相与日出日落本地计算，不受影响。",
+  widgetRefreshHint: "换城市后会立即请求刷新全部尺寸组件；若主屏幕仍显示旧地点，是 iOS 组件调度延迟，稍等片刻即可。",
   moonNames: ["新月", "娥眉月", "上弦月", "盈凸月", "满月", "亏凸月", "下弦月", "残月"],
 };
 
@@ -188,9 +198,9 @@ const ZH_HANT: Dict = {
   bestWindow: (r) => `最佳窗口 ${r}`,
   polarDay: "永晝",
   polarNight: "永夜",
-  offline: "離線 · 上次資料",
+  offline: "離線",
   demo: "示意資料",
-  defaultPlaceHint: "預設北京 · 點開設定城市",
+  defaultPlaceHint: "北京 · 預設",
   refresh: "重新整理",
   refreshing: "重新整理中…",
   refreshCloud: "重新整理今晚雲量",
@@ -204,6 +214,10 @@ const ZH_HANT: Dict = {
   latLonPlaceholder: "經緯度，如 31.2304, 121.4737",
   useLatLon: "用這個經緯度",
   latLonInvalid: "經緯度格式不對：緯度 -90–90，經度 -180–180",
+  useCurrentLocation: "使用目前位置",
+  locating: "定位中…",
+  locationDenied: "沒拿到定位：請到系統設定 → 隱私權與安全性 → 定位服務 → Scripting 允許定位，再回來點一次。原位置未改。",
+  currentLocationName: "目前位置",
   currentPlace: (name, lat, lon, tz) => `目前：${name}（${lat}, ${lon} · ${tz}）`,
   todaySection: "今日天象",
   gradeRuleTitle: "觀星指數怎麼算",
@@ -221,9 +235,10 @@ const ZH_HANT: Dict = {
   settingsSection: "設定",
   about: "關於",
   aboutText:
-    "SkyDeck 0.1.0 · 月相 / 日出日落 / 觀星窗口。天文計算全部本地完成，離線可用；只有今晚雲量走 Open-Meteo 免費介面。小工具只顯示主腳本同步的快照。",
+    "SkyDeck 0.1.1 · 月相 / 日出日落 / 觀星窗口。天文計算全部本地完成，離線可用；只有今晚雲量走 Open-Meteo 免費介面。小工具只顯示主腳本同步的快照。",
   lastUpdated: (t) => `雲量更新 ${t}`,
   noCloudHint: "還沒有雲量資料：點「重新整理今晚雲量」。月相與日出日落本地計算，不受影響。",
+  widgetRefreshHint: "換城市後會立即請求重新整理全部尺寸小工具；若主畫面仍顯示舊地點，是 iOS 調度延遲，稍等片刻即可。",
   moonNames: ["新月", "娥眉月", "上弦月", "盈凸月", "滿月", "虧凸月", "下弦月", "殘月"],
 };
 
@@ -249,9 +264,9 @@ const EN: Dict = {
   bestWindow: (r) => `Best ${r}`,
   polarDay: "Polar day",
   polarNight: "Polar night",
-  offline: "Offline · cached",
+  offline: "Offline",
   demo: "DEMO",
-  defaultPlaceHint: "Beijing default · tap to set city",
+  defaultPlaceHint: "Beijing · default",
   refresh: "Refresh",
   refreshing: "Refreshing…",
   refreshCloud: "Refresh tonight's cloud",
@@ -265,6 +280,10 @@ const EN: Dict = {
   latLonPlaceholder: "Coordinates, e.g. 31.2304, 121.4737",
   useLatLon: "Use coordinates",
   latLonInvalid: "Invalid coordinates: lat -90–90, lon -180–180",
+  useCurrentLocation: "Use current location",
+  locating: "Locating…",
+  locationDenied: "No location: allow it in Settings → Privacy & Security → Location Services → Scripting, then try again. Your place was not changed.",
+  currentLocationName: "Current location",
   currentPlace: (name, lat, lon, tz) => `Now: ${name} (${lat}, ${lon} · ${tz})`,
   todaySection: "Today's sky",
   gradeRuleTitle: "How the index works",
@@ -282,9 +301,10 @@ const EN: Dict = {
   settingsSection: "Settings",
   about: "About",
   aboutText:
-    "SkyDeck 0.1.0 · Moon phase / sunrise & sunset / stargazing window. Astronomy is computed on-device and works offline; only tonight's cloud uses the free Open-Meteo API. Widgets render the snapshot synced by the main script.",
+    "SkyDeck 0.1.1 · Moon phase / sunrise & sunset / stargazing window. Astronomy is computed on-device and works offline; only tonight's cloud uses the free Open-Meteo API. Widgets render the snapshot synced by the main script.",
   lastUpdated: (t) => `Cloud updated ${t}`,
   noCloudHint: "No cloud data yet — tap Refresh. Moon and sunrise/sunset are computed locally either way.",
+  widgetRefreshHint: "Changing city immediately asks iOS to reload all widget sizes; if the Home Screen still shows the old place, that is iOS scheduling delay — give it a moment.",
   moonNames: ["New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous", "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent"],
 };
 
@@ -310,9 +330,9 @@ const JA: Dict = {
   bestWindow: (r) => `最適 ${r}`,
   polarDay: "白夜",
   polarNight: "極夜",
-  offline: "オフライン（前回）",
+  offline: "オフライン",
   demo: "サンプル",
-  defaultPlaceHint: "初期値：北京 · タップして都市を設定",
+  defaultPlaceHint: "北京・初期値",
   refresh: "更新",
   refreshing: "更新中…",
   refreshCloud: "今夜の雲量を更新",
@@ -326,6 +346,10 @@ const JA: Dict = {
   latLonPlaceholder: "座標（例：31.2304, 121.4737）",
   useLatLon: "この座標を使う",
   latLonInvalid: "座標の形式が正しくありません（緯度 -90–90、経度 -180–180）",
+  useCurrentLocation: "現在地を使う",
+  locating: "位置を取得中…",
+  locationDenied: "位置を取得できませんでした：設定 → プライバシーとセキュリティ → 位置情報サービス → Scripting で許可してから再度お試しください。元の地点は変更していません。",
+  currentLocationName: "現在地",
   currentPlace: (name, lat, lon, tz) => `現在：${name}（${lat}, ${lon} · ${tz}）`,
   todaySection: "今日の空",
   gradeRuleTitle: "星空指数の計算",
@@ -343,9 +367,10 @@ const JA: Dict = {
   settingsSection: "設定",
   about: "このアプリについて",
   aboutText:
-    "SkyDeck 0.1.0 · 月相 / 日の出・日の入り / 星空ウィンドウ。天文計算はすべて端末内で行いオフラインでも動作します。今夜の雲量のみ Open-Meteo の無料 API を使用。ウィジェットはメインスクリプトが同期したスナップショットを表示します。",
+    "SkyDeck 0.1.1 · 月相 / 日の出・日の入り / 星空ウィンドウ。天文計算はすべて端末内で行いオフラインでも動作します。今夜の雲量のみ Open-Meteo の無料 API を使用。ウィジェットはメインスクリプトが同期したスナップショットを表示します。",
   lastUpdated: (t) => `雲量更新 ${t}`,
   noCloudHint: "雲量データがまだありません：「更新」をタップしてください。月相と日の出・日の入りはローカル計算です。",
+  widgetRefreshHint: "都市を変更すると全サイズのウィジェット更新を即座に要求します。ホーム画面が旧地点のままなら iOS のスケジュール遅延です。少しお待ちください。",
   moonNames: ["新月", "三日月", "上弦の月", "十三夜月", "満月", "寝待月", "下弦の月", "有明月"],
 };
 
